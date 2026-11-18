@@ -3,24 +3,21 @@ package com.example.trabalhocalculo3.activities;
 import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
 import android.opengl.GLES11Ext;
 import android.opengl.GLES30;
 import android.opengl.GLSurfaceView;
 import android.opengl.Matrix;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
-import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.Button;
-import android.widget.LinearLayout;
 import android.net.Uri;
 import android.view.ViewConfiguration;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import com.example.trabalhocalculo3.R;
 import com.example.trabalhocalculo3.mesh.Mesh3D;
 import com.example.trabalhocalculo3.graphics.ModelShaders;
 import com.example.trabalhocalculo3.mesh.MeshImporter;
@@ -63,13 +60,12 @@ public class RealidadeAumentada extends AppCompatActivity {
 
     private final ExecutorService importer = Executors.newSingleThreadExecutor();
     private TextView instructions;
-    private TextView trackingStatus;
     private Button importButton;
     private boolean hasModel;
     private boolean importing;
     private float touchStartX, touchStartY;
     private boolean moved;
-    private float lastTouchX;
+    private float lastTouchX, lastTouchY;
     private boolean multiTouch;
     private final ActivityResultLauncher<String[]> openStl = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(), uri -> {
@@ -124,9 +120,7 @@ public class RealidadeAumentada extends AppCompatActivity {
                     hasModel = true;
                     importing = false;
                     importButton.setEnabled(true);
-                    renderer.modelScale = 1f;
-                    renderer.modelRotation = 0f;
-                    instructions.setText("STL importado em tamanho real. Toque em uma superfície para posicionar. Use pinça para ampliar e arraste para girar.");
+                    instructions.setText("STL importado. Aponte para uma superfície e toque para posicionar a peça.");
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
@@ -143,71 +137,44 @@ public class RealidadeAumentada extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        FrameLayout root = new FrameLayout(this);
+        setContentView(R.layout.activity_realidade_aumentada);
 
-        surfaceView = new GLSurfaceView(this);
+        surfaceView = findViewById(R.id.arCameraView);
+        instructions = findViewById(R.id.arMessage);
+        importButton = findViewById(R.id.arImportButton);
+        importButton.setOnClickListener(v -> openStl.launch(new String[]{"*/*"}));
+
         surfaceView.setEGLContextClientVersion(3);
         surfaceView.setPreserveEGLContextOnPause(true);
 
         renderer = new ArRenderer(this);
         renderer.statusListener = message -> runOnUiThread(() -> {
-            if (!isFinishing() && !isDestroyed()) trackingStatus.setText(message);
+            if (!isFinishing() && !isDestroyed() && !importing) {
+                instructions.setText(message);
+            }
         });
         surfaceView.setRenderer(renderer);
-        surfaceView.setRenderMode(
-                GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+        surfaceView.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
 
-        root.addView(surfaceView);
-
-        instructions = new TextView(this);
-        instructions.setText(
-                "Importe um arquivo STL para visualizar no ambiente."
-        );
-        instructions.setTextColor(Color.WHITE);
-        instructions.setTextSize(16);
-        instructions.setGravity(Gravity.CENTER);
-        instructions.setPadding(24, 20, 24, 20);
-        instructions.setBackgroundColor(0x99000000);
-
-        FrameLayout.LayoutParams params =
-                new FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                        Gravity.TOP
-                );
-        root.addView(instructions, params);
-
-        LinearLayout controls = new LinearLayout(this);
-        controls.setOrientation(LinearLayout.VERTICAL);
-        controls.setPadding(20, 8, 20, 12);
-        controls.setBackgroundColor(0xCC000000);
-        importButton = new Button(this);
-        importButton.setText("Importar STL");
-        importButton.setOnClickListener(v -> openStl.launch(new String[]{"*/*"}));
-        trackingStatus = new TextView(this);
-        trackingStatus.setTextColor(Color.WHITE);
-        trackingStatus.setText("Iniciando rastreamento da câmera…");
-        trackingStatus.setPadding(8, 8, 8, 8);
-        controls.addView(trackingStatus);
-        controls.addView(importButton);
-        root.addView(controls, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        android.view.View root = findViewById(R.id.arRoot);
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
                     insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             return insets;
         });
-        setContentView(root);
 
         ScaleGestureDetector scaleDetector = new ScaleGestureDetector(this,
                 new ScaleGestureDetector.SimpleOnScaleGestureListener() {
                     @Override
                     public boolean onScale(ScaleGestureDetector detector) {
-                        if (hasModel && !importing)
-                            setModelScale(renderer.modelScale * detector.getScaleFactor());
+                        if (hasModel && !importing) {
+                            float factor = detector.getScaleFactor();
+                            surfaceView.queueEvent(() -> renderer.scaleModel(factor));
+                        }
                         return true;
                     }
                 });
+        scaleDetector.setQuickScaleEnabled(false);
         surfaceView.setOnTouchListener((view, event) -> {
             scaleDetector.onTouchEvent(event);
             switch (event.getActionMasked()) {
@@ -217,6 +184,7 @@ public class RealidadeAumentada extends AppCompatActivity {
                     moved = false;
                     multiTouch = false;
                     lastTouchX = event.getX();
+                    lastTouchY = event.getY();
                     break;
                 case MotionEvent.ACTION_POINTER_DOWN:
                     multiTouch = true;
@@ -226,11 +194,12 @@ public class RealidadeAumentada extends AppCompatActivity {
                     if (Math.hypot(event.getX() - touchStartX, event.getY() - touchStartY)
                             > ViewConfiguration.get(this).getScaledTouchSlop()) moved = true;
                     if (moved && !multiTouch && hasModel && !importing) {
-                        float rotation = (renderer.modelRotation
-                                + (event.getX() - lastTouchX) * 0.5f + 360f) % 360f;
-                        renderer.modelRotation = rotation;
+                        float horizontal = (event.getX() - lastTouchX) * 0.5f;
+                        float vertical = (event.getY() - lastTouchY) * 0.5f;
+                        surfaceView.queueEvent(() -> renderer.rotateModel(horizontal, vertical));
                     }
                     lastTouchX = event.getX();
+                    lastTouchY = event.getY();
                     break;
                 case MotionEvent.ACTION_UP:
                     if (!moved && hasModel && !importing) {
@@ -245,10 +214,6 @@ public class RealidadeAumentada extends AppCompatActivity {
             }
             return true;
         });
-    }
-
-    private void setModelScale(float scale) {
-        renderer.modelScale = Math.max(0.01f, Math.min(100f, scale));
     }
 
     @Override
@@ -385,8 +350,9 @@ public class RealidadeAumentada extends AppCompatActivity {
         private FloatBuffer texBuffer;
         private FloatBuffer modelBuffer;
         private FloatBuffer normalBuffer;
-        volatile float modelScale = 1f;
-        volatile float modelRotation;
+        private float modelScale = 1f;
+        private float horizontalRotation;
+        private float verticalRotation;
         private volatile boolean cameraFailed;
 
         interface StatusListener { void onStatus(String message); }
@@ -465,12 +431,25 @@ public class RealidadeAumentada extends AppCompatActivity {
         }
 
         void setModel(FloatBuffer data, FloatBuffer normals, int count) {
+            lastStatus = null;
             modelBuffer = data;
             normalBuffer = normals;
             modelVertexCount = count;
+            modelScale = 1f;
+            horizontalRotation = 0f;
+            verticalRotation = 0f;
             tapPending = false;
             if (anchor != null) anchor.detach();
             anchor = null;
+        }
+
+        void scaleModel(float factor) {
+            modelScale = Math.max(0.01f, Math.min(100f, modelScale * factor));
+        }
+
+        void rotateModel(float horizontal, float vertical) {
+            horizontalRotation = (horizontalRotation + horizontal) % 360f;
+            verticalRotation = (verticalRotation + vertical) % 360f;
         }
 
         void onTap(float x, float y) {
@@ -591,9 +570,13 @@ public class RealidadeAumentada extends AppCompatActivity {
 
                 drawCamera(frame);
                 if (camera.getTrackingState() == TrackingState.TRACKING) {
-                    reportStatus(anchor == null
-                            ? "Rastreamento pronto. Toque na imagem para posicionar o STL."
-                            : "Pinça: ampliar/reduzir • Arraste: girar • Toque: mover. Aproxime-se para ver os detalhes.");
+                    if (modelBuffer == null) {
+                        reportStatus("Importe um arquivo STL para visualizá-lo no ambiente.");
+                    } else if (anchor == null) {
+                        reportStatus("Aponte para uma superfície e toque para posicionar a peça.");
+                    } else {
+                        reportStatus("Arraste em qualquer direção para girar. Use dois dedos para ajustar o tamanho ou toque para mover.");
+                    }
                 } else {
                     reportStatus(trackingMessage(camera));
                 }
@@ -697,7 +680,6 @@ public class RealidadeAumentada extends AppCompatActivity {
                 Anchor nextAnchor = hit.createAnchor();
                 if (anchor != null) anchor.detach();
                 anchor = nextAnchor;
-                showMessage("Objeto posicionado com distância aproximada. A posição pode se ajustar ao ambiente.");
                 return;
             }
             showMessage("Não foi possível posicionar neste ponto. Aponte para uma área com detalhes e toque novamente.");
@@ -715,7 +697,8 @@ public class RealidadeAumentada extends AppCompatActivity {
 
         private void drawModel(Frame frame) {
             anchor.getPose().toMatrix(model, 0);
-            Matrix.rotateM(model, 0, modelRotation, 0, 1, 0);
+            Matrix.rotateM(model, 0, verticalRotation, 1, 0, 0);
+            Matrix.rotateM(model, 0, horizontalRotation, 0, 1, 0);
             Matrix.scaleM(model, 0, modelScale, modelScale, modelScale);
 
             frame.getCamera().getViewMatrix(
