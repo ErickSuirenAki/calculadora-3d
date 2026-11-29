@@ -6,21 +6,24 @@ public final class ModelShaders {
 
     public static final String VERTEX =
             "#version 300 es\n" +
-            "layout(location = 0) in vec3 aPosition;\n" +
-            "layout(location = 1) in vec3 aNormal;\n" +
+                    "layout(location = 0) in vec3 aPosition;\n" +
+                    "layout(location = 1) in vec3 aNormal;\n" +
+                    "layout(location = 2) in vec3 aColor;\n" +
 
-            "uniform mat4 uMVPMatrix;\n" +
-            "uniform mat4 uMVMatrix;\n" +
+                    "uniform mat4 uMVPMatrix;\n" +
+                    "uniform mat4 uMVMatrix;\n" +
 
-            "out vec3 vNormal;\n" +
-            "out vec3 vPosition;\n" +
+                    "out vec3 vNormal;\n" +
+                    "out vec3 vPosition;\n" +
+                    "out vec3 vColor;\n" +
 
-            "void main() {\n" +
-            "    vec4 positionView = uMVMatrix * vec4(aPosition, 1.0);\n" +
-            "    vPosition = positionView.xyz;\n" +
-            "    vNormal = normalize(mat3(uMVMatrix) * aNormal);\n" +
-            "    gl_Position = uMVPMatrix * vec4(aPosition, 1.0);\n" +
-            "}";
+                    "void main() {\n" +
+                    "    vec4 positionView = uMVMatrix * vec4(aPosition, 1.0);\n" +
+                    "    vPosition = positionView.xyz;\n" +
+                    "    vNormal = normalize(mat3(uMVMatrix) * aNormal);\n" +
+                    "    vColor = aColor;\n" +
+                    "    gl_Position = uMVPMatrix * vec4(aPosition, 1.0);\n" +
+                    "}";
 
     /*
      * =========================================================
@@ -34,8 +37,10 @@ public final class ModelShaders {
                     "precision highp float;\n" +
                     "uniform vec3 uColor;\n" +
                     "uniform float uAlpha;\n" +
+                    "uniform bool uUseVertexColor;\n" +
                     "in vec3 vNormal;\n" +
                     "in vec3 vPosition;\n" +
+                    "in vec3 vColor;\n" +
 
                     "out vec4 fragColor;\n" +
 
@@ -45,6 +50,7 @@ public final class ModelShaders {
 
                     // Direção da luz no espaço da câmera.
                     "    vec3 lightDirection = normalize(vec3(-0.5, 0.8, 1.0));\n" +
+                    "    vec3 baseColor = uUseVertexColor ? vColor : uColor;\n" +
 
                     // Iluminação difusa: evidencia as diferenças entre as faces.
                     "    float diffuse = max(dot(normal, lightDirection), 0.0);\n" +
@@ -56,7 +62,7 @@ public final class ModelShaders {
                     "    vec3 reflectedLight = reflect(-lightDirection, normal);\n" +
                     "    float specular = pow(max(dot(viewDirection, reflectedLight), 0.0), 32.0);\n" +
                     // Combinação das três componentes de iluminação.
-                    "    vec3 color = uColor * (ambient + 0.85 * diffuse);\n" +
+                    "    vec3 color = baseColor * (ambient + 0.85 * diffuse);\n" +
                     "    color += vec3(1.0) * 0.25 * specular;\n" +
                     "    fragColor = vec4(color, uAlpha);\n" +
                     "}";

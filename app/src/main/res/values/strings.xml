@@ -5,4 +5,10 @@
         <item>Centímetros</item>
         <item>Metros</item>
     </string-array>
+    <string-array name="modos_densidade">
+        <item>Constante</item>
+        <item>Linear em X</item>
+        <item>Linear em Y</item>
+        <item>Linear em Z</item>
+    </string-array>
 </resources>

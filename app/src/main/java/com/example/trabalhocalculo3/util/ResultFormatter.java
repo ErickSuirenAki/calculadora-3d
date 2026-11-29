@@ -41,4 +41,9 @@ public class ResultFormatter {
 
         return sb.toString();
     }
+
+    public static double convertDensityGradient(double value, Unit from, Unit to) {
+        double f = to.getMetersPerUnit() / from.getMetersPerUnit();
+        return value * f * f * f * f;
+    }
 }

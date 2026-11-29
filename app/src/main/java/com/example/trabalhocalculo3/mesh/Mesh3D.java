@@ -78,4 +78,17 @@ public class Mesh3D {
                 (minZ + maxZ) / 2.0f
         };
     }
+
+    // {min, max} da caixa delimitadora alinhada aos eixos
+    public float[][] getBoundingBox() {
+        float[] min = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE};
+        float[] max = {-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+        for (int i = 0; i < positions.length; i += 3) {
+            for (int k = 0; k < 3; k++) {
+                min[k] = Math.min(min[k], positions[i + k]);
+                max[k] = Math.max(max[k], positions[i + k]);
+            }
+        }
+        return new float[][]{min, max};
+    }
 }

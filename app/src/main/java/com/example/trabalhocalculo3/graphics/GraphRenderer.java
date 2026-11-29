@@ -69,6 +69,21 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
         this.showCenterOfMass = show;
     }
 
+    // DENSIDADE
+    private int colorBufferObject;
+    private volatile float[] densityColors = null;
+    private volatile boolean colorsDirty = false;
+    private volatile boolean showDensity = false;
+
+    public void setDensityColors(float[] colors) {
+        densityColors = colors;
+        colorsDirty = true;   // o envio à GPU ocorre na thread do OpenGL (onDrawFrame)
+    }
+
+    public void setShowDensity(boolean show) {
+        showDensity = show;
+    }
+
     /*
      * =========================================================
      * RECEBE A MALHA 3D
@@ -78,6 +93,7 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
     public void setMesh(Mesh3D mesh) {
 
         this.mesh = mesh;
+        densityColors = null;
 
         resetCamera();
 
@@ -226,14 +242,16 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
         }
 
         // Cria os dois buffers da GPU.
-        int[] buffers = new int[4];
+        int[] buffers = new int[5];
 
-        GLES30.glGenBuffers(4, buffers, 0);
+        GLES30.glGenBuffers(5, buffers, 0);
 
         vertexBufferObject = buffers[0];
         normalBufferObject = buffers[1];
         sphereVbo = buffers[2];
         sphereNormalVbo = buffers[3];
+        colorBufferObject = buffers[4];
+        colorsDirty = true;
 
         Matrix.setIdentityM(modelMatrix, 0);
 
@@ -446,6 +464,22 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
         );
 
         /*
+         * ENVIO DAS CORES
+         */
+        if (colorsDirty) {
+            colorsDirty = false;
+            float[] c = densityColors;
+            if (c != null) {
+                FloatBuffer colorBuffer = ByteBuffer.allocateDirect(c.length * 4)
+                        .order(ByteOrder.nativeOrder()).asFloatBuffer();
+                colorBuffer.put(c).position(0);
+                GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, colorBufferObject);
+                GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, c.length * 4, colorBuffer, GLES30.GL_STATIC_DRAW);
+            }
+        }
+        float[] colors = densityColors;
+        boolean useColors = showDensity && colors != null && colors.length == positions.length;
+        /*
          * CALCULA AS MATRIZES
          */
 
@@ -519,6 +553,8 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
         }
         int colorHandle = GLES30.glGetUniformLocation(shaderProgram, "uColor");
         int alphaHandle = GLES30.glGetUniformLocation(shaderProgram, "uAlpha");
+        int useColorHandle = GLES30.glGetUniformLocation(shaderProgram, "uUseVertexColor");
+        GLES30.glUniform1i(useColorHandle, 0);
 
         // Esfera vermelha opaca primeiro, para entrar no depth buffer
         if (showCenterOfMass && centerOfMass != null && centerOfMassSphere != null) {
@@ -546,6 +582,13 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
             GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, sphereNormalVbo);
             GLES30.glEnableVertexAttribArray(1);
             GLES30.glVertexAttribPointer(1, 3, GLES30.GL_FLOAT, false, 12, 0);
+
+            if (useColors) {
+                GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, colorBufferObject);
+                GLES30.glEnableVertexAttribArray(2);
+                GLES30.glVertexAttribPointer(2, 3, GLES30.GL_FLOAT, false, 12, 0);
+            }
+            GLES30.glUniform1i(useColorHandle, useColors ? 1 : 0);
 
             GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, centerOfMassSphere.getVertexCount());
 
@@ -575,6 +618,16 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
         GLES30.glEnableVertexAttribArray(1);
         GLES30.glVertexAttribPointer(1, 3, GLES30.GL_FLOAT, false, 12, 0);
 
+        // Cores de densidade: independe do centro de massa
+        if (useColors) {
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, colorBufferObject);
+            GLES30.glEnableVertexAttribArray(2);
+            GLES30.glVertexAttribPointer(2, 3, GLES30.GL_FLOAT, false, 12, 0);
+        } else {
+            GLES30.glDisableVertexAttribArray(2);
+        }
+        GLES30.glUniform1i(useColorHandle, useColors ? 1 : 0);
+
         // Desenhar a malha
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0,
                 Math.min(vertexCount, positions.length / 3));
@@ -582,6 +635,7 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
         // Restaura o estado
         GLES30.glDepthMask(true);
         GLES30.glDisable(GLES30.GL_BLEND);
+        GLES30.glUniform1i(useColorHandle, 0);
 
         // Verificação de erro OpenGL
         int error = GLES30.glGetError();
@@ -593,6 +647,7 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
         GLES30.glDisableVertexAttribArray(0);
         GLES30.glDisableVertexAttribArray(1);
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0);
+        GLES30.glDisableVertexAttribArray(2);
     }
 
     /*

@@ -20,14 +20,11 @@ public class VolumeCalculator {
             double y3 = positions[i + 7];
             double z3 = positions[i + 8];
 
-            double v321 = x3 * y2 + z1;
-            double v231 = x2 * y3 * z1;
-            double v312 = x3 * y1 + z2;
-            double v132 = x1 * y3 * z2;
-            double v213 = x2 * y1 * z3;
-            double v123 = x1 * y2 * z3;
+            double v = x1 * (y2 * z3 - y3 * z2)
+                     + y1 * (z2 * x3 - z3 * x2)
+                     + z1 * (x2 * y3 - x3 * y2);
 
-            volume += (1.0/6.0)*(- v321 + v231 + v312 - v132 - v213 + v123);
+            volume += v / 6.0;
         }
 
         return Math.abs(volume);

@@ -1,9 +1,5 @@
 package com.example.trabalhocalculo3.activities;
 
-import static com.example.trabalhocalculo3.mathMotor.ConvertUnits.convertDensity;
-import static com.example.trabalhocalculo3.mathMotor.ConvertUnits.convertVolume;
-import static com.example.trabalhocalculo3.mathMotor.InertiaCalculator.computeInertiaTensor;
-
 import android.os.Bundle;
 
 import android.view.View;
@@ -20,15 +16,20 @@ import androidx.appcompat.app.AppCompatActivity;
 import android.net.Uri;
 
 import com.example.trabalhocalculo3.R;
+import com.example.trabalhocalculo3.graphics.DensityColorMap;
 import com.example.trabalhocalculo3.mathMotor.CalculationResult;
-import com.example.trabalhocalculo3.mathMotor.MassCalculator;
-import com.example.trabalhocalculo3.mathMotor.VolumeCalculator;
+import com.example.trabalhocalculo3.mathMotor.density.ConstantDensity;
+import com.example.trabalhocalculo3.mathMotor.density.DensityFunction;
+import com.example.trabalhocalculo3.mathMotor.density.LinearDensity;
+import com.example.trabalhocalculo3.mathMotor.density.MassPropertiesCalculator;
 import com.example.trabalhocalculo3.mesh.Mesh3D;
 import com.example.trabalhocalculo3.mesh.MeshImporter;
 
 import java.io.InputStream;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+
 import com.example.trabalhocalculo3.graphics.GraphSurfaceView;
 import com.example.trabalhocalculo3.util.ResultFormatter;
 import com.example.trabalhocalculo3.util.Unit;
@@ -38,7 +39,16 @@ import com.example.trabalhocalculo3.util.UnitSelectionDialog;
 public class MainActivity extends AppCompatActivity {
     private TextView txtDensityLabel;
     private TextView txtResults;
-    private double density = 1.0;
+
+    private double rhoA = 1.0, rhoB = 1.0;   // ρ nas extremidades mín./máx. do eixo
+    private int densityAxis = -1;            // -1 = constante, 0 = X, 1 = Y, 2 = Z
+    private float[] bboxMin, bboxMax;
+    private final AtomicInteger calcGeneration = new AtomicInteger();
+
+    private TextView txtDensityMaxLabel, txtLegendMin, txtLegendMax;
+    private CheckBox chkShowDensity;
+    private View layoutDensityLegend;
+
     private Button btnImportStl;
     private TextView txtImportStatus;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -71,10 +81,11 @@ public class MainActivity extends AppCompatActivity {
             openStlLauncher.launch(new String[]{"*/*"});
         });
 
+        seekDensity.setProgress(500);
         seekDensity.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                density = progress / 100.0;
+                rhoA = progressToDensity(progress);
                 updateResults();
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
@@ -108,6 +119,41 @@ public class MainActivity extends AppCompatActivity {
                 graphView.requestRender();
             }
         });
+
+
+        txtDensityMaxLabel = findViewById(R.id.txtDensityMaxLabel);
+        txtLegendMin = findViewById(R.id.txtLegendMin);
+        txtLegendMax = findViewById(R.id.txtLegendMax);
+        chkShowDensity = findViewById(R.id.checkBoxShowDensity);
+        layoutDensityLegend = findViewById(R.id.layoutDensityLegend);
+        SeekBar seekDensityMax = findViewById(R.id.seekDensityMax);
+        Spinner spinnerDensityMode = findViewById(R.id.spinnerDensityMode);
+
+        seekDensityMax.setProgress(500);
+        seekDensityMax.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar s, int progress, boolean fromUser) {
+                rhoB = progressToDensity(progress);
+                updateResults();
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+
+        spinnerDensityMode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                densityAxis = position - 1;
+                updateDensityControls();
+                updateResults();
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) {}
+        });
+
+        chkShowDensity.setOnCheckedChangeListener((b, isChecked) -> {
+            graphView.getRenderer().setShowDensity(isChecked);
+            updateDensityControls();
+        });
     }
 
 
@@ -121,15 +167,25 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void updateResults() {
-        // Se já houver uma malha carregada, recalcula a massa e o tensor com a densidade atual
-        if (currentMesh != null) {
-            double mass = currentResult.getRawVolume() * density;
-            currentResult.setMass(mass);
-            currentResult.setInertiaTensor(computeInertiaTensor(currentMesh, density, currentResult.getRawCenterOfMass()));
-        }
+        refreshLabels();
+        Mesh3D mesh = currentMesh;
+        if (mesh == null) return;
 
-        txtDensityLabel.setText(ResultFormatter.formatDensityLabel(density, modelUnit, displayUnit));
-        txtResults.setText(ResultFormatter.formatResults(currentResult, modelUnit, displayUnit));
+        DensityFunction rho = buildDensity();
+        int gen = calcGeneration.incrementAndGet();
+
+        executor.execute(() -> {
+            if (gen != calcGeneration.get()) return;   // já há pedido mais recente
+            CalculationResult r = MassPropertiesCalculator.compute(mesh, rho);
+            float[] colors = DensityColorMap.build(mesh.getPositions(), rho);
+            runOnUiThread(() -> {
+                if (gen != calcGeneration.get()) return;
+                currentResult = r;
+                refreshLabels();
+                graphView.getRenderer().setCenterOfMass(r.getRawCenterOfMass());
+                graphView.getRenderer().setDensityColors(colors);
+            });
+        });
     }
 
     @Override
@@ -174,23 +230,17 @@ public class MainActivity extends AppCompatActivity {
                     txtImportStatus.setText("Importação concluída com sucesso");
                     btnImportStl.setEnabled(true);
 
-                    double rawVolume = VolumeCalculator.computeVolume(mesh);
-                    double[] centerOfMass = MassCalculator.computeCenterOfMass(mesh);
-                    double mass = rawVolume * density;
-
-                    currentResult.setRawVolume(rawVolume);
-                    currentResult.setRawCenterOfMass(centerOfMass);
-                    currentResult.setMass(mass);
-                    currentResult.setInertiaTensor(computeInertiaTensor(mesh, density, centerOfMass));
+                    float[][] bb = mesh.getBoundingBox();
+                    bboxMin = bb[0];
+                    bboxMax = bb[1];
 
                     chkShowCenterOfMass.setVisibility(View.VISIBLE);
+                    updateDensityControls();
 
-                    updateResults();
-
-                    // Atualiza o renderizador com a malha e as coordenadas do Centro de Massa
-                    graphView.getRenderer().setCenterOfMass(currentResult.getRawCenterOfMass());
+                    sendMeshToRenderer(mesh);   // setMesh limpa as cores antigas
                     graphView.getRenderer().setShowCenterOfMass(chkShowCenterOfMass.isChecked());
-                    sendMeshToRenderer(currentMesh);
+
+                    updateResults();            // massa, centro de massa, tensor e cores
                 });
 
             } catch (Exception e) {
@@ -200,5 +250,43 @@ public class MainActivity extends AppCompatActivity {
                 });
             }
         });
+    }
+
+    private DensityFunction buildDensity() {
+        if (densityAxis < 0 || bboxMin == null) return new ConstantDensity(rhoA);
+        double L = bboxMax[densityAxis] - bboxMin[densityAxis];
+        double[] g = new double[3];
+        g[densityAxis] = (L > 0) ? (rhoB - rhoA) / L : 0;   // ∇ρ = (ρb − ρa)/L · ê
+        double[] r0 = {bboxMin[0], bboxMin[1], bboxMin[2]};
+        return new LinearDensity(rhoA, g[0], g[1], g[2], r0);
+    }
+
+    private void updateDensityControls() {
+        boolean linear = densityAxis >= 0;
+        int v = linear ? View.VISIBLE : View.GONE;
+        txtDensityMaxLabel.setVisibility(v);
+        findViewById(R.id.seekDensityMax).setVisibility(v);
+        if (!linear) chkShowDensity.setChecked(false);
+        chkShowDensity.setVisibility(linear && currentMesh != null ? View.VISIBLE : View.GONE);
+        layoutDensityLegend.setVisibility(linear && chkShowDensity.isChecked() ? View.VISIBLE : View.GONE);
+    }
+
+    private void refreshLabels() {
+        String labelA = ResultFormatter.formatDensityLabel(rhoA, modelUnit, displayUnit);
+        if (densityAxis < 0) {
+            txtDensityLabel.setText(labelA);
+        } else {
+            char e = "XYZ".charAt(densityAxis);
+            txtDensityLabel.setText(labelA + " (" + e + " mín.)");
+            txtDensityMaxLabel.setText(
+                    ResultFormatter.formatDensityLabel(rhoB, modelUnit, displayUnit) + " (" + e + " máx.)");
+            txtLegendMin.setText(e + " mín.");
+            txtLegendMax.setText(e + " máx.");
+        }
+        txtResults.setText(ResultFormatter.formatResults(currentResult, modelUnit, displayUnit));
+    }
+
+    private static double progressToDensity(int progress) {
+        return Math.pow(10, (progress - 500) / 250.0);
     }
 }

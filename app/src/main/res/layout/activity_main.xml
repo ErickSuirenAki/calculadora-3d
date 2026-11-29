@@ -70,6 +70,42 @@
                 android:textSize="12sp"
                 android:visibility="gone" />
 
+            <CheckBox
+                android:id="@+id/checkBoxShowDensity"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Exibir mapa de densidade"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/layoutDensityLegend"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/txtLegendMin"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="12sp" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="12dp"
+                    android:layout_marginHorizontal="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/density_legend" />
+
+                <TextView
+                    android:id="@+id/txtLegendMax"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -78,15 +114,6 @@
                 android:textColor="#212121"
                 android:textSize="16sp"
                 android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/textViewSpinner"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="Informe a unidade utilizada"
-                android:textColor="#666666"
-                android:textSize="14sp" />
 
             <Spinner
                 android:id="@+id/spinner"
@@ -109,11 +136,16 @@
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
+            <Spinner
+                android:id="@+id/spinnerDensityMode"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:entries="@array/modos_densidade" />
+
             <TextView
                 android:id="@+id/txtDensityLabel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
                 android:text="Densidade (kg/m³): 1.0"
                 android:textColor="#424242"
                 android:textSize="14sp" />
@@ -124,6 +156,23 @@
                 android:layout_height="wrap_content"
                 android:max="1000"
                 android:progress="100" />
+
+            <TextView
+                android:id="@+id/txtDensityMaxLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textColor="#424242"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <SeekBar
+                android:id="@+id/seekDensityMax"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="1000"
+                android:progress="100"
+                android:visibility="gone" />
 
             <View
                 android:layout_width="match_parent"
