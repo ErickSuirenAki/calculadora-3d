@@ -4,6 +4,8 @@ import com.example.trabalhocalculo3.mesh.Mesh3D;
 
 // Retorna a matriz de inércia 3x3 em relação ao Centro de Massa
 public class InertiaCalculator {
+    // Calcula o tensor de inércia da malha com densidade constante, somando a contribuição de cada tetraedro
+    // (origem + triângulo) e depois transferindo o resultado para o centro de massa.
     public static double[][] computeInertiaTensor(Mesh3D mesh, double density, double[] centerOfMass) {
         float[] positions = mesh.getPositions();
         if (positions == null || positions.length == 0) {

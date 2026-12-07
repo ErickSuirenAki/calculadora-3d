@@ -17,6 +17,8 @@ import java.util.StringTokenizer;
 
 // melhorar o tratamento de excessões
 public class MeshImporter {
+    // Lê um arquivo STL, detecta se é binário ou ASCII e retorna a malha.
+    // Se o arquivo estiver vazio ou for inválido, retorna uma malha com posições nulas.
     public static Mesh3D importStl(InputStream inputStream) {
         Mesh3D mesh = new Mesh3D(null, null);
 
@@ -47,6 +49,7 @@ public class MeshImporter {
 
         return mesh;
     }
+    // Lê todo o conteúdo do InputStream para um array de bytes.
     private static byte[] readAllBytes(InputStream inputStream) throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         byte[] buffer = new byte[8192];
@@ -58,6 +61,8 @@ public class MeshImporter {
         return output.toByteArray();
     }
 
+    // Detecta o formato do STL: binário (o tamanho do arquivo bate com a quantidade de triângulos do cabeçalho)
+    // ou ASCII (texto que começa com "solid").
     private static StlFormat detectFormat(byte[] data) {
         if (data.length >= 84) {
             ByteBuffer header = ByteBuffer.wrap(data, 80, 4).order(ByteOrder.LITTLE_ENDIAN);
@@ -81,6 +86,7 @@ public class MeshImporter {
         return StlFormat.INVALID;
     }
 
+    // Verifica se o início do arquivo parece um STL ASCII (começa com "solid" e contém "facet" ou "vertex").
     private static boolean looksLikeAscii(byte[] data) {
         int checkLength = Math.min(data.length, 2048);
 
@@ -94,6 +100,8 @@ public class MeshImporter {
         return beginning.startsWith("solid") && (beginning.contains("facet") || beginning.contains("vertex"));
     }
 
+    // Lê um STL binário: pula o cabeçalho de 80 bytes, lê a quantidade de triângulos e os 3 vértices de cada um,
+    // recalculando as normais.
     private static Mesh3D parseBinary(byte[] data) {
         Mesh3D mesh = new Mesh3D(null, null);
 
@@ -173,6 +181,7 @@ public class MeshImporter {
         return new Mesh3D(positions, normals);
     }
 
+    // Lê um STL ASCII linha a linha, extraindo as coordenadas das linhas "vertex" e calculando as normais.
     private static Mesh3D parseAscii(byte[] data) {
         Mesh3D mesh = new Mesh3D(null, null);
         FloatArrayBuilder positions = new FloatArrayBuilder(1024);
@@ -256,6 +265,7 @@ public class MeshImporter {
         return new Mesh3D(vertexData, normals);
     }
 
+    // Calcula a normal do triângulo (produto vetorial de duas arestas, normalizado) e grava a mesma normal nos 3 vértices.
     private static void writeNormal(
             float[] normals,
             int index,
@@ -293,6 +303,7 @@ public class MeshImporter {
         }
     }
 
+    // Retorna true se as três coordenadas são números finitos (sem NaN ou infinito).
     private static boolean validateFinite(
             float x,
             float y,
@@ -306,9 +317,11 @@ public class MeshImporter {
         private float[] data;
         private int size = 0;
 
+        // Cria a lista de floats com uma capacidade inicial.
         FloatArrayBuilder(int initialCapacity) {
             data = new float[initialCapacity];
         }
+        // Adiciona um valor, dobrando o tamanho do array interno quando ele enche.
         void add(float value) {
 
             if (size == data.length) {
@@ -321,6 +334,7 @@ public class MeshImporter {
             data[size++] = value;
         }
 
+        // Retorna um array apenas com os valores adicionados.
         float[] toArray() {
             return Arrays.copyOf(data, size);
         }

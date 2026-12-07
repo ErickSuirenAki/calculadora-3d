@@ -2,6 +2,7 @@ package com.example.trabalhocalculo3.graphics;
 
 /** Iluminação compartilhada entre a visualização 3D e a realidade aumentada. */
 public final class ModelShaders {
+    // Construtor privado: a classe só guarda o código dos shaders.
     private ModelShaders() {}
 
     public static final String VERTEX =

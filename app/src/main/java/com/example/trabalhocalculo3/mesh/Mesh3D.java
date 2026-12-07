@@ -4,27 +4,34 @@ public class Mesh3D {
     private final float[] positions;
     private final float[] normals;
 
+    // Cria a malha a partir dos vetores de posições e normais (9 valores por triângulo: 3 vértices × x, y, z).
     public Mesh3D(float[] positions, float[] normals) {
         this.positions = positions;
         this.normals = normals;
     }
 
+    // Retorna as coordenadas dos vértices.
     public float[] getPositions() {
         return positions;
     }
 
+    // Retorna as normais de cada vértice.
     public float[] getNormals() {
         return normals;
     }
 
+    // Retorna o número de vértices.
     public int getVertexCount() {
         return positions.length / 3;
     }
 
+    // Retorna o número de triângulos.
     public int getTriangleCount() {
         return positions.length / 9;
     }
 
+    // Retorna a maior dimensão (largura, altura ou profundidade) da caixa delimitadora do modelo.
+    // É usada para ajustar a escala na tela; apesar do nome, não é um raio.
     public float getBoundingRadius() {
         if (positions == null || positions.length == 0) return 1.0f;
 
@@ -53,6 +60,7 @@ public class Mesh3D {
         return Math.max(sizeX, Math.max(sizeY, sizeZ));
     }
 
+    // Retorna o centro da caixa delimitadora do modelo.
     public float[] getCenter() {
         if (positions == null || positions.length == 0) return new float[]{0, 0, 0};
 
@@ -79,7 +87,7 @@ public class Mesh3D {
         };
     }
 
-    // {min, max} da caixa delimitadora alinhada aos eixos
+    // Retorna os cantos {min, max} da caixa delimitadora alinhada aos eixos.
     public float[][] getBoundingBox() {
         float[] min = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE};
         float[] max = {-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};

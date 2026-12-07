@@ -18,10 +18,12 @@ public class GraphSurfaceView extends GLSurfaceView {
     private float previousX;
     private float previousY;
 
+    // Construtor usado ao criar a view por código.
     public GraphSurfaceView(Context context) {
         this(context, null);
     }
 
+    // Construtor usado pelo layout XML: configura o OpenGL ES 3, o renderizador e os gestos de zoom e toque duplo.
     public GraphSurfaceView(Context context, AttributeSet attrs) {
         super(context, attrs);
 
@@ -41,6 +43,7 @@ public class GraphSurfaceView extends GLSurfaceView {
                 context,
                 new ScaleGestureDetector.SimpleOnScaleGestureListener() {
 
+                    // Aplica o zoom de pinça no renderizador.
                     @Override
                     public boolean onScale(
                             ScaleGestureDetector detector
@@ -60,11 +63,13 @@ public class GraphSurfaceView extends GLSurfaceView {
                 context,
                 new GestureDetector.SimpleOnGestureListener() {
 
+                    // Precisa retornar true para que o toque duplo seja detectado.
                     @Override
                     public boolean onDown(MotionEvent event) {
                         return true;
                     }
 
+                    // O toque duplo restaura a câmera (rotação e zoom) ao estado inicial.
                     @Override
                     public boolean onDoubleTap(MotionEvent event) {
 
@@ -76,10 +81,12 @@ public class GraphSurfaceView extends GLSurfaceView {
         );
     }
 
+    // Retorna o renderizador, para que a Activity envie a malha, o centro de massa e as cores.
     public GraphRenderer getRenderer() {
         return renderer;
     }
 
+    // Trata os toques na tela: arrastar com um dedo gira o modelo; pinça e toque duplo vão para os detectores de gesto.
     @Override
     public boolean onTouchEvent(MotionEvent event) {
 

@@ -15,6 +15,7 @@ public class InicioActivity extends AppCompatActivity {
 
     private Button btnRealidadeAumentada;
 
+    // Monta a tela inicial e configura os botões que abrem a calculadora 3D e a realidade aumentada.
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -24,6 +25,7 @@ public class InicioActivity extends AppCompatActivity {
         btnRealidadeAumentada = findViewById(R.id.btnRealidadeAumentada);
 
         button.setOnClickListener(new View.OnClickListener() {
+            // Abre a tela da calculadora 3D (MainActivity).
             @Override
             public void onClick(View v) {
                 Intent intent = new Intent(InicioActivity.this, MainActivity.class);
@@ -33,6 +35,7 @@ public class InicioActivity extends AppCompatActivity {
         });
 
         btnRealidadeAumentada.setOnClickListener(new View.OnClickListener() {
+            // Abre a tela de realidade aumentada.
             @Override
             public void onClick(View v) {
                 Intent intent = new Intent(InicioActivity.this, RealidadeAumentada.class);

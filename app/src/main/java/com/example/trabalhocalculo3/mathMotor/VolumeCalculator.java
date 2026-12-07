@@ -3,6 +3,8 @@ package com.example.trabalhocalculo3.mathMotor;
 import com.example.trabalhocalculo3.mesh.Mesh3D;
 
 public class VolumeCalculator {
+    // Calcula o volume da malha somando o volume com sinal dos tetraedros formados pela origem e cada triângulo.
+    // Retorna o valor absoluto, então funciona com as normais apontando para fora ou para dentro.
     public static double computeVolume(Mesh3D mesh){
         float[] positions = mesh.getPositions();
         double volume = 0.0;

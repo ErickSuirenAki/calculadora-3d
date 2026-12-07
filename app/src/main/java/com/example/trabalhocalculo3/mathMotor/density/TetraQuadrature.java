@@ -12,5 +12,6 @@ final class TetraQuadrature {
             {B, B, B, A}
     };
     static final double[] W = {-0.8, 0.45, 0.45, 0.45, 0.45};
+    // Construtor privado: a classe só guarda constantes e não deve ser instanciada.
     private TetraQuadrature() {}
 }

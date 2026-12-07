@@ -6,6 +6,8 @@ import com.example.trabalhocalculo3.mesh.Mesh3D;
 // Passagem pela malha calculando volume, massa, centro de massa e tensor
 public class MassPropertiesCalculator {
 
+    // Calcula volume, massa, centro de massa e tensor de inércia em uma única passagem pela malha.
+    // A densidade pode variar no espaço: ela é integrada em cada tetraedro por quadratura numérica.
     public static CalculationResult compute(Mesh3D mesh, DensityFunction rho) {
         float[] p = mesh.getPositions();
         double vol = 0, m = 0, mx = 0, my = 0, mz = 0;
@@ -60,7 +62,8 @@ public class MassPropertiesCalculator {
         return new CalculationResult(vol, m, new double[]{xc, yc, zc}, I);
     }
 
-    // ρ linear: mínimo nos vértices (seção 1.6)
+    // Verifica se a densidade é não negativa em todos os vértices da malha.
+    // Para densidade linear, o valor mínimo sempre ocorre em um vértice (seção 1.6).
     public static boolean isPhysicallyValid(Mesh3D mesh, DensityFunction rho) {
         float[] p = mesh.getPositions();
         for (int i = 0; i < p.length; i += 3)

@@ -72,6 +72,8 @@ public class MainActivity extends AppCompatActivity {
     private CalculationResult currentResult = new CalculationResult();
     private static final long MAX_STL_BYTES = 50L * 1024L * 1024L;
 
+    // Monta a tela da calculadora: liga os componentes do layout, os botões de informação, a importação de STL,
+    // os controles de densidade e unidade e as opções de visualização.
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -140,6 +142,7 @@ public class MainActivity extends AppCompatActivity {
 
         seekDensity.setProgress(500);
         seekDensity.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            // Converte a posição do controle na densidade (constante ou do início do eixo) e recalcula.
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 rhoA = progressToDensity(progress);
@@ -150,6 +153,7 @@ public class MainActivity extends AppCompatActivity {
         });
 
         spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            // Atualiza a unidade de exibição escolhida e reformata os resultados.
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 switch(position) {
@@ -188,6 +192,7 @@ public class MainActivity extends AppCompatActivity {
 
         seekDensityMax.setProgress(500);
         seekDensityMax.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            // Converte a posição do controle na densidade do fim do eixo e recalcula.
             @Override
             public void onProgressChanged(SeekBar s, int progress, boolean fromUser) {
                 rhoB = progressToDensity(progress);
@@ -198,6 +203,7 @@ public class MainActivity extends AppCompatActivity {
         });
 
         spinnerDensityMode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            // Define o modo de densidade (constante ou variando em X, Y ou Z) e recalcula.
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 densityAxis = position - 1;
@@ -214,6 +220,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
 
+    // Envia a malha importada para o renderizador 3D.
     private void sendMeshToRenderer(Mesh3D mesh) {
         if (graphView == null || mesh == null) {
             return;
@@ -223,6 +230,8 @@ public class MainActivity extends AppCompatActivity {
         graphView.requestRender();
     }
 
+    // Recalcula massa, centro de massa, tensor e cores de densidade em segundo plano.
+    // Se um novo cálculo for pedido antes de terminar, o resultado antigo é descartado.
     private void updateResults() {
         refreshLabels();
         Mesh3D mesh = currentMesh;
@@ -245,12 +254,14 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    // Encerra a thread de cálculo ao fechar a tela.
     @Override
     protected void onDestroy() {
         super.onDestroy();
         executor.shutdownNow();
     }
 
+    // Verifica se o aparelho suporta ARCore; se não suportar, mostra um aviso e fecha a tela ao confirmar.
     @Override
     protected void onResume() {
         super.onResume();
@@ -270,6 +281,8 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    // Chamado depois que o usuário escolhe um arquivo: valida a extensão .stl e o tamanho (até 50 MB),
+    // pergunta a unidade do modelo e inicia a importação.
     private void onStlSelected(Uri uri) {
         if (uri == null) {
             txtImportStatus.setText("Seleção cancelada.");
@@ -298,6 +311,7 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    // Importa o STL em segundo plano; ao terminar, atualiza a interface, envia a malha ao renderizador e dispara os cálculos.
     private void importStl(Uri uri) {
         txtImportStatus.setText("Importando STL...");
         btnImportStl.setEnabled(false);
@@ -351,6 +365,8 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    // Cria a função de densidade conforme o modo escolhido: constante (rhoA) ou linear ao longo de um eixo,
+    // indo de rhoA no início até rhoB no fim da caixa delimitadora.
     private DensityFunction buildDensity() {
         if (densityAxis < 0 || bboxMin == null) return new ConstantDensity(rhoA);
         double L = bboxMax[densityAxis] - bboxMin[densityAxis];
@@ -360,6 +376,7 @@ public class MainActivity extends AppCompatActivity {
         return new LinearDensity(rhoA, g[0], g[1], g[2], r0);
     }
 
+    // Mostra ou esconde o controle de densidade máxima, a opção de mapa de cores e a legenda conforme o modo de densidade.
     private void updateDensityControls() {
         boolean linear = densityAxis >= 0;
         int v = linear ? View.VISIBLE : View.GONE;
@@ -370,6 +387,7 @@ public class MainActivity extends AppCompatActivity {
         layoutDensityLegend.setVisibility(linear && chkShowDensity.isChecked() ? View.VISIBLE : View.GONE);
     }
 
+    // Atualiza os textos de densidade, a legenda do mapa e os resultados na unidade de exibição.
     private void refreshLabels() {
         String labelA = ResultFormatter.formatDensityLabel(rhoA, modelUnit, displayUnit);
         if (densityAxis < 0) {
@@ -385,18 +403,22 @@ public class MainActivity extends AppCompatActivity {
         txtResults.setText(ResultFormatter.formatResults(currentResult, modelUnit, displayUnit));
     }
 
+    // Converte a posição da SeekBar em densidade numa escala logarítmica: 500 → 1, e cada 250 passos multiplica ou divide por 10.
     private static double progressToDensity(int progress) {
         return Math.pow(10, (progress - 500) / 250.0);
     }
 
+    // Mostra uma caixa de diálogo informativa.
     private void showInfo(String title, String message) {
         new AlertDialog.Builder(this).setTitle(title).setIcon(R.mipmap.ic_launcher).setMessage(message).setPositiveButton("Ok", null).show();
     }
 
+    // Mostra uma caixa de diálogo com um erro de importação.
     private void showImportError(String title, String message) {
         new AlertDialog.Builder(this).setTitle(title).setIcon(R.mipmap.ic_launcher).setMessage(message).setPositiveButton("Ok", null).show();
     }
 
+    // Obtém o nome do arquivo escolhido a partir da Uri (ou "arquivo", se não for possível).
     private String getFileName(Uri uri) {
 
         String name = uri.getLastPathSegment();
@@ -414,6 +436,7 @@ public class MainActivity extends AppCompatActivity {
         return name == null ? "arquivo" : name;
     }
 
+    // Obtém o tamanho do arquivo em bytes; retorna -1 se não for possível.
     private long getFileSize(Uri uri) {
 
         try (AssetFileDescriptor descriptor = getContentResolver().openAssetFileDescriptor(uri, "r")) {

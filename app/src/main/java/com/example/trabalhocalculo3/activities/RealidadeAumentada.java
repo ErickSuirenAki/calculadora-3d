@@ -82,6 +82,8 @@ public class RealidadeAumentada extends AppCompatActivity {
                         .setNegativeButton("Cancelar", null).show();
             });
 
+    // Importa o STL em segundo plano e prepara o modelo para a RA: converte para metros, centraliza,
+    // apoia a base no chão e troca os eixos (Z para cima no STL → Y para cima no ARCore).
     private void importModel(Uri uri, double metersPerUnit) {
         importing = true;
         importButton.setEnabled(false);
@@ -133,6 +135,8 @@ public class RealidadeAumentada extends AppCompatActivity {
         });
     }
 
+    // Monta a tela de RA: configura o OpenGL, o renderizador, o botão de importar e os gestos
+    // (arrastar gira, pinça redimensiona e toque posiciona o modelo).
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -165,6 +169,7 @@ public class RealidadeAumentada extends AppCompatActivity {
 
         ScaleGestureDetector scaleDetector = new ScaleGestureDetector(this,
                 new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                    // Repassa o gesto de pinça ao renderizador para redimensionar o modelo.
                     @Override
                     public boolean onScale(ScaleGestureDetector detector) {
                         if (hasModel && !importing) {
@@ -216,6 +221,7 @@ public class RealidadeAumentada extends AppCompatActivity {
         });
     }
 
+    // Pede a permissão da câmera, se necessário, e inicia a sessão de RA.
     @Override
     protected void onResume() {
         super.onResume();
@@ -235,6 +241,8 @@ public class RealidadeAumentada extends AppCompatActivity {
         startSession();
     }
 
+    // Verifica/instala o ARCore, cria e configura a sessão (detecção de planos, foco automático,
+    // posicionamento instantâneo) e retoma a câmera.
     private void startSession() {
         try {
             if (session == null) {
@@ -286,6 +294,7 @@ public class RealidadeAumentada extends AppCompatActivity {
         }
     }
 
+    // Pausa a renderização e a sessão de RA.
     @Override
     protected void onPause() {
         if (session != null) {
@@ -295,6 +304,7 @@ public class RealidadeAumentada extends AppCompatActivity {
         super.onPause();
     }
 
+    // Encerra a thread de importação e fecha a sessão de RA.
     @Override
     protected void onDestroy() {
         importer.shutdownNow();
@@ -305,6 +315,7 @@ public class RealidadeAumentada extends AppCompatActivity {
         super.onDestroy();
     }
 
+    // Trata a resposta ao pedido de permissão da câmera: fecha a tela se for negada ou inicia a sessão se for concedida.
     @Override
     public void onRequestPermissionsResult(
             int requestCode,
@@ -355,10 +366,12 @@ public class RealidadeAumentada extends AppCompatActivity {
         private float verticalRotation;
         private volatile boolean cameraFailed;
 
+        // Recebe as mensagens de status do renderizador.
         interface StatusListener { void onStatus(String message); }
         private StatusListener statusListener;
         private String lastStatus;
 
+        // Envia uma mensagem de status para a tela, ignorando mensagens repetidas.
         private void reportStatus(String message) {
             if (message.equals(lastStatus)) return;
             lastStatus = message;
@@ -366,6 +379,7 @@ public class RealidadeAumentada extends AppCompatActivity {
             if (statusListener != null) statusListener.onStatus(message);
         }
 
+        // Reinicia os estados do renderizador quando a sessão é retomada.
         void onSessionResumed() {
             textureSet = false;
             geometryChanged = true;
@@ -373,6 +387,7 @@ public class RealidadeAumentada extends AppCompatActivity {
             lastStatus = null;
         }
 
+        // Retorna uma mensagem de ajuda de acordo com o motivo de o rastreamento ter falhado.
         private String trackingMessage(Camera camera) {
             if (camera.getTrackingState() == TrackingState.STOPPED)
                 return "Rastreamento encerrado. Saia e abra a realidade aumentada novamente.";
@@ -420,16 +435,19 @@ public class RealidadeAumentada extends AppCompatActivity {
                 0, 0, 1, 0, 0, 1, 1, 1
         };
 
+        // Guarda a Activity para acessar a tela e exibir mensagens.
         ArRenderer(Activity activity) {
             this.activity = activity;
         }
 
+        // Define a sessão ARCore usada pelo renderizador.
         void setSession(Session session) {
             this.session = session;
             this.textureSet = false;
             this.geometryChanged = true;
         }
 
+        // Troca o modelo exibido e reinicia escala, rotação e posição (remove a âncora anterior).
         void setModel(FloatBuffer data, FloatBuffer normals, int count) {
             lastStatus = null;
             modelBuffer = data;
@@ -443,15 +461,18 @@ public class RealidadeAumentada extends AppCompatActivity {
             anchor = null;
         }
 
+        // Multiplica a escala do modelo pelo fator, limitada entre 0,01 e 100.
         void scaleModel(float factor) {
             modelScale = Math.max(0.01f, Math.min(100f, modelScale * factor));
         }
 
+        // Acumula a rotação do modelo (em graus) na horizontal e na vertical.
         void rotateModel(float horizontal, float vertical) {
             horizontalRotation = (horizontalRotation + horizontal) % 360f;
             verticalRotation = (verticalRotation + vertical) % 360f;
         }
 
+        // Registra um toque para posicionar o modelo; ele é processado no próximo quadro.
         void onTap(float x, float y) {
             android.util.Log.d("AR_TAP", "onTap x=" + x + " y=" + y);
             tapX = x;
@@ -459,6 +480,8 @@ public class RealidadeAumentada extends AppCompatActivity {
             tapPending = true;
         }
 
+        // Compila os shaders da câmera e do modelo, obtém os locais dos atributos
+        // e cria a textura que recebe a imagem da câmera.
         @Override
         public void onSurfaceCreated(
                 GL10 gl, EGLConfig config) {
@@ -524,6 +547,7 @@ public class RealidadeAumentada extends AppCompatActivity {
             GLES30.glEnable(GLES30.GL_DEPTH_TEST);
         }
 
+        // Ajusta a área de desenho e avisa que o ARCore precisa receber a nova geometria da tela.
         @Override
         public void onSurfaceChanged(
                 GL10 gl, int width, int height) {
@@ -535,6 +559,8 @@ public class RealidadeAumentada extends AppCompatActivity {
             geometryChanged = true;
         }
 
+        // Desenha um quadro: atualiza a sessão ARCore, desenha a imagem da câmera, atualiza a mensagem de status,
+        // processa toques pendentes e desenha o modelo na âncora.
         @Override
         public void onDrawFrame(GL10 gl) {
             GLES30.glClear(
@@ -615,6 +641,7 @@ public class RealidadeAumentada extends AppCompatActivity {
             }
         }
 
+        // Desenha a imagem da câmera como fundo, em um retângulo que cobre a tela toda.
         private void drawCamera(Frame frame) {
             GLES30.glDisable(GLES30.GL_DEPTH_TEST);
             GLES30.glUseProgram(cameraProgram);
@@ -653,6 +680,8 @@ public class RealidadeAumentada extends AppCompatActivity {
             GLES30.glEnable(GLES30.GL_DEPTH_TEST);
         }
 
+        // Tenta fixar o modelo no ponto tocado: primeiro procura um plano detectado;
+        // se não encontrar, usa o posicionamento instantâneo (aproximado).
         private void placeAnchor(Frame frame) {
             List<HitResult> hits = frame.hitTest(tapX, tapY);
 
@@ -685,6 +714,7 @@ public class RealidadeAumentada extends AppCompatActivity {
             showMessage("Não foi possível posicionar neste ponto. Aponte para uma área com detalhes e toque novamente.");
         }
 
+        // Mostra uma mensagem rápida (Toast) na tela.
         private void showMessage(String message) {
             activity.runOnUiThread(() ->
                     Toast.makeText(
@@ -695,6 +725,7 @@ public class RealidadeAumentada extends AppCompatActivity {
             );
         }
 
+        // Desenha o modelo na posição da âncora, aplicando rotação e escala, com as matrizes de câmera do ARCore.
         private void drawModel(Frame frame) {
             anchor.getPose().toMatrix(model, 0);
             Matrix.rotateM(model, 0, verticalRotation, 1, 0, 0);
@@ -736,6 +767,7 @@ public class RealidadeAumentada extends AppCompatActivity {
             GLES30.glDisableVertexAttribArray(objectNormal);
         }
 
+        // Converte um array de floats em FloatBuffer nativo, formato exigido pelo OpenGL.
         private static FloatBuffer buffer(float[] data) {
             FloatBuffer result = ByteBuffer
                     .allocateDirect(data.length * 4)
@@ -747,6 +779,7 @@ public class RealidadeAumentada extends AppCompatActivity {
             return result;
         }
 
+        // Compila os dois shaders e os liga em um programa; lança exceção se houver erro.
         private static int createProgram(
                 String vertexSource, String fragmentSource) {
 
@@ -776,6 +809,7 @@ public class RealidadeAumentada extends AppCompatActivity {
             return program;
         }
 
+        // Compila um shader; lança exceção se houver erro.
         private static int compileShader(
                 int type, String source) {
 

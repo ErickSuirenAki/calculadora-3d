@@ -8,19 +8,23 @@ public enum Unit {
     private final double metersPerUnit;
     private final String symbol;
 
+    // Associa cada unidade ao seu fator de conversão para metros e ao seu símbolo.
     Unit(double metersPerUnit, String symbol) {
         this.metersPerUnit = metersPerUnit;
         this.symbol = symbol;
     }
 
+    // Retorna quantos metros equivalem a 1 unidade.
     public double getMetersPerUnit() {
         return metersPerUnit;
     }
 
+    // Retorna o símbolo da unidade (ex.: "mm").
     public String getSymbol() {
         return symbol;
     }
 
+    // Retorna o símbolo da unidade de volume (ex.: "mm³").
     public String getVolumeSymbol() {
         return symbol + "³";
     }

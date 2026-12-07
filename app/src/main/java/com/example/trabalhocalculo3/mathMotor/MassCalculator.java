@@ -3,8 +3,8 @@ package com.example.trabalhocalculo3.mathMotor;
 import com.example.trabalhocalculo3.mesh.Mesh3D;
 
 public class MassCalculator {
-     // Calcula o Centro de Massa (x, y, z) de um Mesh3D assumindo densidade constante.
-     // Recebe uma malaha e retorna um array representando as coordenadas do centro de massa.
+    // Calcula o centro de massa (x, y, z) da malha assumindo densidade constante: é a média dos centróides
+    // dos tetraedros (origem + triângulo), ponderada pelo volume com sinal de cada um.
     public static double[] computeCenterOfMass(Mesh3D mesh) {
         float[] positions = mesh.getPositions();
         if (positions == null || positions.length == 0) {

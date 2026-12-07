@@ -7,9 +7,11 @@ import androidx.appcompat.app.AlertDialog;
 public class UnitSelectionDialog {
 
     public interface OnUnitSelectedListener {
+        // Chamado quando o usuário confirma a unidade escolhida.
         void onUnitSelected(Unit selectedUnit, int position);
     }
 
+    // Exibe o diálogo para o usuário informar em qual unidade o STL foi criado e repassa a escolha ao listener.
     public static void show(Context context, OnUnitSelectedListener listener) {
         String[] units = {"Milímetros (mm)", "Centímetros (cm)", "Metros (m)"};
 

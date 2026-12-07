@@ -3,9 +3,11 @@ package com.example.trabalhocalculo3.graphics;
 import com.example.trabalhocalculo3.mathMotor.density.DensityFunction;
 
 public final class DensityColorMap {
+    // Construtor privado: classe utilitária, não deve ser instanciada.
     private DensityColorMap() {}
 
-    // Um RGB por vértice, mesmo layout de Mesh3D.getPositions()
+    // Gera as cores do mapa de densidade: avalia ρ em cada vértice, normaliza entre o mínimo e o máximo
+    // e converte em um degradê azul → verde → vermelho. Retorna um RGB por vértice, no mesmo layout de Mesh3D.getPositions().
     public static float[] build(float[] p, DensityFunction rho) {
         int n = p.length / 3;
         double[] val = new double[n];

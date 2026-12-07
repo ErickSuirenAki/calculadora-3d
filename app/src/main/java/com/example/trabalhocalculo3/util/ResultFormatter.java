@@ -8,15 +8,18 @@ import com.example.trabalhocalculo3.mathMotor.CalculationResult;
 // de strings de resultados
 public class ResultFormatter {
 
+    // Troca por zero valores muito pequenos (|v| < 1e-9), evitando exibir ruído numérico como "-0,00".
     public static double tratarZero(double value) {
         return Math.abs(value) < 1e-9 ? 0.0 : value;
     }
 
+    // Monta o texto do rótulo de densidade, convertida para a unidade de exibição.
     public static String formatDensityLabel(double density, Unit modelUnit, Unit displayUnit) {
         double displayedDensity = convertDensity(density, modelUnit, displayUnit);
         return String.format("Densidade (kg/%s): %.6f", displayUnit.getVolumeSymbol(), displayedDensity);
     }
 
+    // Monta o texto com volume, massa, centro de massa e tensor de inércia, convertidos para a unidade de exibição.
     public static String formatResults(CalculationResult result, Unit modelUnit, Unit displayUnit) {
         if (result == null) return "";
 
@@ -42,6 +45,7 @@ public class ResultFormatter {
         return sb.toString();
     }
 
+    // Converte um gradiente de densidade (massa / comprimento⁴) entre unidades.
     public static double convertDensityGradient(double value, Unit from, Unit to) {
         double f = to.getMetersPerUnit() / from.getMetersPerUnit();
         return value * f * f * f * f;

@@ -8,6 +8,8 @@ public class Sphere {
     private final FloatBuffer vertexBuffer;
     private final int vertexCount;
 
+    // Gera os triângulos de uma esfera com o raio indicado, dividida em anéis (latitude) e setores (longitude),
+    // e guarda os vértices em um FloatBuffer pronto para a GPU.
     public Sphere(float radius, int rings, int sectors) {
         float R = 1.0f / (float) (rings - 1);
         float S = 1.0f / (float) (sectors - 1);
@@ -71,10 +73,12 @@ public class Sphere {
         vertexBuffer.position(0);
     }
 
+    // Retorna o buffer com as posições dos vértices da esfera.
     public FloatBuffer getVertexBuffer() {
         return vertexBuffer;
     }
 
+    // Retorna o número de vértices da esfera.
     public int getVertexCount() {
         return vertexCount;
     }

@@ -61,10 +61,12 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
     private int sphereVbo;
     private int sphereNormalVbo;
 
+    // Define a posição do centro de massa (nas coordenadas do modelo) a ser desenhada.
     public void setCenterOfMass(double[] centerOfMass) {
         this.centerOfMass = centerOfMass;
     }
 
+    // Liga ou desliga a exibição do marcador do centro de massa.
     public void setShowCenterOfMass(boolean show) {
         this.showCenterOfMass = show;
     }
@@ -75,11 +77,13 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
     private volatile boolean colorsDirty = false;
     private volatile boolean showDensity = false;
 
+    // Recebe as cores do mapa de densidade (um RGB por vértice).
     public void setDensityColors(float[] colors) {
         densityColors = colors;
         colorsDirty = true;   // o envio à GPU ocorre na thread do OpenGL (onDrawFrame)
     }
 
+    // Liga ou desliga a coloração da malha pelo mapa de densidade.
     public void setShowDensity(boolean show) {
         showDensity = show;
     }
@@ -90,6 +94,7 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
      * =========================================================
      */
 
+    // Recebe uma nova malha para desenhar, apaga as cores antigas e reinicia a câmera.
     public void setMesh(Mesh3D mesh) {
 
         this.mesh = mesh;
@@ -122,12 +127,14 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
      * =========================================================
      */
 
+    // Gira o modelo: o deslocamento horizontal gira em torno de Y e o vertical em torno de X (em graus).
     public void rotateBy(float deltaX, float deltaY) {
 
         rotationY += deltaX;
         rotationX += deltaY;
     }
 
+    // Multiplica o zoom pelo fator recebido, limitado entre MIN_ZOOM e MAX_ZOOM.
     public void zoomBy(float scaleFactor) {
 
         if (scaleFactor <= 0.0f) {
@@ -142,6 +149,7 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
         );
     }
 
+    // Volta a rotação e o zoom aos valores iniciais.
     public void resetCamera() {
 
         rotationX = 0.0f;
@@ -155,6 +163,7 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
      * =========================================================
      */
 
+    // Inicializa o OpenGL: cor de fundo, teste de profundidade, compilação dos shaders e criação dos buffers da GPU.
     @Override
     public void onSurfaceCreated(
             GL10 gl,
@@ -264,6 +273,7 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
      * =========================================================
      */
 
+    // Ajusta a área de desenho e recalcula as matrizes de projeção (perspectiva) e de câmera quando a tela muda de tamanho.
     @Override
     public void onSurfaceChanged(
             GL10 gl,
@@ -303,6 +313,8 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
      * =========================================================
      */
 
+    // Desenha um quadro: monta a matriz do modelo (rotação, escala e centralização), envia vértices, normais
+    // e cores para a GPU e desenha o marcador do centro de massa e a malha.
     @Override
     public void onDrawFrame(GL10 gl) {
 
@@ -656,6 +668,7 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
      * =========================================================
      */
 
+    // Compila um shader a partir do código-fonte; retorna 0 se houver erro.
     private int compileShader(
             int type,
             String shaderCode
@@ -692,7 +705,8 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
         return shader;
     }
 
-    // Cria a esfera e envia posições e normais
+    // Cria a esfera que marca o centro de massa com o raio indicado, calcula as normais dela
+    // e envia posições e normais para a GPU.
     private void createMarker(float radius) {
         centerOfMassSphere = new Sphere(radius, 16, 16);
         sphereRadiusUsed = radius;
