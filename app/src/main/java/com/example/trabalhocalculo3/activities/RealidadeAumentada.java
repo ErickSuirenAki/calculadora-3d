@@ -10,14 +10,19 @@ import android.opengl.Matrix;
 import android.os.Bundle;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
+import android.view.View;
+import android.widget.CheckBox;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.Button;
 import android.net.Uri;
 import android.view.ViewConfiguration;
+
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import com.example.trabalhocalculo3.R;
+import com.example.trabalhocalculo3.graphics.Sphere;
+import com.example.trabalhocalculo3.mathMotor.MassCalculator;
 import com.example.trabalhocalculo3.mesh.Mesh3D;
 import com.example.trabalhocalculo3.graphics.ModelShaders;
 import com.example.trabalhocalculo3.mesh.MeshImporter;
@@ -25,6 +30,7 @@ import java.io.InputStream;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.Toolbar;
 import androidx.core.app.ActivityCompat;
 
 import com.google.ar.core.Anchor;
@@ -67,6 +73,8 @@ public class RealidadeAumentada extends AppCompatActivity {
     private boolean moved;
     private float lastTouchX, lastTouchY;
     private boolean multiTouch;
+    private CheckBox checkCenterOfMass;
+    private Toolbar toolbar;
     private final ActivityResultLauncher<String[]> openStl = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(), uri -> {
                 if (uri == null) return;
@@ -82,8 +90,6 @@ public class RealidadeAumentada extends AppCompatActivity {
                         .setNegativeButton("Cancelar", null).show();
             });
 
-    // Importa o STL em segundo plano e prepara o modelo para a RA: converte para metros, centraliza,
-    // apoia a base no chão e troca os eixos (Z para cima no STL → Y para cima no ARCore).
     private void importModel(Uri uri, double metersPerUnit) {
         importing = true;
         importButton.setEnabled(false);
@@ -97,6 +103,13 @@ public class RealidadeAumentada extends AppCompatActivity {
                 float[] center = mesh.getCenter();
                 float minZ = Float.POSITIVE_INFINITY;
                 for (int i = 2; i < vertices.length; i += 3) minZ = Math.min(minZ, vertices[i]);
+                double[] centerMass = MassCalculator.computeCenterOfMass(mesh);
+
+                float[] centerMassAR = new float[]{
+                        (float) ((centerMass[0] - center[0]) * metersPerUnit),
+                        (float) ((centerMass[2] - minZ) * metersPerUnit),
+                        (float) (-(centerMass[1] - center[1]) * metersPerUnit)
+                };
                 float[] positions = new float[vertices.length];
                 for (int i = 0; i < vertices.length; i += 3) {
                     positions[i] = (float) ((vertices[i] - center[0]) * metersPerUnit);
@@ -118,11 +131,17 @@ public class RealidadeAumentada extends AppCompatActivity {
                 FloatBuffer normalData = ArRenderer.buffer(normals);
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
-                    surfaceView.queueEvent(() -> renderer.setModel(data, normalData, positions.length / 3));
+                    surfaceView.queueEvent(() -> {
+                        renderer.setModel(data, normalData, positions.length / 3);
+                        renderer.setCenterOfMass(centerMassAR);
+                        renderer.setShowCenterOfMass(false);
+                    });
                     hasModel = true;
                     importing = false;
                     importButton.setEnabled(true);
                     instructions.setText("STL importado. Aponte para uma superfície e toque para posicionar a peça.");
+                    checkCenterOfMass.setChecked(false);
+                    checkCenterOfMass.setVisibility(View.VISIBLE);
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
@@ -135,8 +154,6 @@ public class RealidadeAumentada extends AppCompatActivity {
         });
     }
 
-    // Monta a tela de RA: configura o OpenGL, o renderizador, o botão de importar e os gestos
-    // (arrastar gira, pinça redimensiona e toque posiciona o modelo).
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -147,6 +164,15 @@ public class RealidadeAumentada extends AppCompatActivity {
         instructions = findViewById(R.id.arMessage);
         importButton = findViewById(R.id.arImportButton);
         importButton.setOnClickListener(v -> openStl.launch(new String[]{"*/*"}));
+
+        checkCenterOfMass = findViewById(R.id.checkBoxCenterOfMassAR);
+        checkCenterOfMass.setVisibility(View.GONE);
+
+        checkCenterOfMass.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            surfaceView.queueEvent(() ->
+                    renderer.setShowCenterOfMass(isChecked)
+            );
+        });
 
         surfaceView.setEGLContextClientVersion(3);
         surfaceView.setPreserveEGLContextOnPause(true);
@@ -160,6 +186,14 @@ public class RealidadeAumentada extends AppCompatActivity {
         surfaceView.setRenderer(renderer);
         surfaceView.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
 
+        toolbar = findViewById(R.id.arToolbar);
+        setSupportActionBar(toolbar);
+
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        }
+        toolbar.setNavigationOnClickListener(v -> finish());
+
         android.view.View root = findViewById(R.id.arRoot);
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
@@ -169,7 +203,6 @@ public class RealidadeAumentada extends AppCompatActivity {
 
         ScaleGestureDetector scaleDetector = new ScaleGestureDetector(this,
                 new ScaleGestureDetector.SimpleOnScaleGestureListener() {
-                    // Repassa o gesto de pinça ao renderizador para redimensionar o modelo.
                     @Override
                     public boolean onScale(ScaleGestureDetector detector) {
                         if (hasModel && !importing) {
@@ -221,7 +254,6 @@ public class RealidadeAumentada extends AppCompatActivity {
         });
     }
 
-    // Pede a permissão da câmera, se necessário, e inicia a sessão de RA.
     @Override
     protected void onResume() {
         super.onResume();
@@ -237,12 +269,24 @@ public class RealidadeAumentada extends AppCompatActivity {
             );
             return;
         }
+        ArCoreApk.Availability availability = ArCoreApk.getInstance().checkAvailability(this);
+
+        if (availability.isUnsupported()) {
+            new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("Realidade aumentada indisponível").setIcon(R.mipmap.ic_launcher)
+                    .setMessage("Este dispositivo não oferece suporte aos serviços " +
+                            "necessários para executar a realidade aumentada. " +
+                            "Você ainda pode utilizar normalmente as ferramentas " +
+                            "de visualização e cálculo de modelos 3D."
+                    )
+                    .setPositiveButton("Ok", (dialog, which) -> finish())
+                    .setOnCancelListener(dialog -> finish()).show();
+            return;
+        }
 
         startSession();
     }
 
-    // Verifica/instala o ARCore, cria e configura a sessão (detecção de planos, foco automático,
-    // posicionamento instantâneo) e retoma a câmera.
     private void startSession() {
         try {
             if (session == null) {
@@ -294,7 +338,6 @@ public class RealidadeAumentada extends AppCompatActivity {
         }
     }
 
-    // Pausa a renderização e a sessão de RA.
     @Override
     protected void onPause() {
         if (session != null) {
@@ -304,7 +347,6 @@ public class RealidadeAumentada extends AppCompatActivity {
         super.onPause();
     }
 
-    // Encerra a thread de importação e fecha a sessão de RA.
     @Override
     protected void onDestroy() {
         importer.shutdownNow();
@@ -315,7 +357,6 @@ public class RealidadeAumentada extends AppCompatActivity {
         super.onDestroy();
     }
 
-    // Trata a resposta ao pedido de permissão da câmera: fecha a tela se for negada ou inicia a sessão se for concedida.
     @Override
     public void onRequestPermissionsResult(
             int requestCode,
@@ -366,12 +407,10 @@ public class RealidadeAumentada extends AppCompatActivity {
         private float verticalRotation;
         private volatile boolean cameraFailed;
 
-        // Recebe as mensagens de status do renderizador.
         interface StatusListener { void onStatus(String message); }
         private StatusListener statusListener;
         private String lastStatus;
 
-        // Envia uma mensagem de status para a tela, ignorando mensagens repetidas.
         private void reportStatus(String message) {
             if (message.equals(lastStatus)) return;
             lastStatus = message;
@@ -379,7 +418,6 @@ public class RealidadeAumentada extends AppCompatActivity {
             if (statusListener != null) statusListener.onStatus(message);
         }
 
-        // Reinicia os estados do renderizador quando a sessão é retomada.
         void onSessionResumed() {
             textureSet = false;
             geometryChanged = true;
@@ -387,7 +425,6 @@ public class RealidadeAumentada extends AppCompatActivity {
             lastStatus = null;
         }
 
-        // Retorna uma mensagem de ajuda de acordo com o motivo de o rastreamento ter falhado.
         private String trackingMessage(Camera camera) {
             if (camera.getTrackingState() == TrackingState.STOPPED)
                 return "Rastreamento encerrado. Saia e abra a realidade aumentada novamente.";
@@ -435,19 +472,16 @@ public class RealidadeAumentada extends AppCompatActivity {
                 0, 0, 1, 0, 0, 1, 1, 1
         };
 
-        // Guarda a Activity para acessar a tela e exibir mensagens.
         ArRenderer(Activity activity) {
             this.activity = activity;
         }
 
-        // Define a sessão ARCore usada pelo renderizador.
         void setSession(Session session) {
             this.session = session;
             this.textureSet = false;
             this.geometryChanged = true;
         }
 
-        // Troca o modelo exibido e reinicia escala, rotação e posição (remove a âncora anterior).
         void setModel(FloatBuffer data, FloatBuffer normals, int count) {
             lastStatus = null;
             modelBuffer = data;
@@ -461,18 +495,15 @@ public class RealidadeAumentada extends AppCompatActivity {
             anchor = null;
         }
 
-        // Multiplica a escala do modelo pelo fator, limitada entre 0,01 e 100.
         void scaleModel(float factor) {
             modelScale = Math.max(0.01f, Math.min(100f, modelScale * factor));
         }
 
-        // Acumula a rotação do modelo (em graus) na horizontal e na vertical.
         void rotateModel(float horizontal, float vertical) {
             horizontalRotation = (horizontalRotation + horizontal) % 360f;
             verticalRotation = (verticalRotation + vertical) % 360f;
         }
 
-        // Registra um toque para posicionar o modelo; ele é processado no próximo quadro.
         void onTap(float x, float y) {
             android.util.Log.d("AR_TAP", "onTap x=" + x + " y=" + y);
             tapX = x;
@@ -480,8 +511,6 @@ public class RealidadeAumentada extends AppCompatActivity {
             tapPending = true;
         }
 
-        // Compila os shaders da câmera e do modelo, obtém os locais dos atributos
-        // e cria a textura que recebe a imagem da câmera.
         @Override
         public void onSurfaceCreated(
                 GL10 gl, EGLConfig config) {
@@ -521,6 +550,7 @@ public class RealidadeAumentada extends AppCompatActivity {
 
             quadBuffer = buffer(QUAD);
             texBuffer = buffer(TEX);
+            createCenterSphere();
 
 
 
@@ -547,7 +577,6 @@ public class RealidadeAumentada extends AppCompatActivity {
             GLES30.glEnable(GLES30.GL_DEPTH_TEST);
         }
 
-        // Ajusta a área de desenho e avisa que o ARCore precisa receber a nova geometria da tela.
         @Override
         public void onSurfaceChanged(
                 GL10 gl, int width, int height) {
@@ -559,8 +588,115 @@ public class RealidadeAumentada extends AppCompatActivity {
             geometryChanged = true;
         }
 
-        // Desenha um quadro: atualiza a sessão ARCore, desenha a imagem da câmera, atualiza a mensagem de status,
-        // processa toques pendentes e desenha o modelo na âncora.
+        private float[] centerOfMass;
+        private boolean showCenterOfMass = false;
+
+        private FloatBuffer centerSphereBuffer;
+        private FloatBuffer centerSphereNormalBuffer;
+        private int centerSphereVertexCount;
+
+        void setCenterOfMass(float[] center) {
+            this.centerOfMass = center.clone();
+        }
+
+        void setShowCenterOfMass(boolean show) {
+            this.showCenterOfMass = show;
+        }
+        private void createCenterSphere() {
+            Sphere sphere = new Sphere(1f, 16, 16);
+
+            FloatBuffer verticesBuffer = sphere.getVertexBuffer().duplicate();
+            verticesBuffer.position(0);
+
+            float[] vertices = new float[sphere.getVertexCount() * 3];
+            verticesBuffer.get(vertices);
+
+            float[] normals = new float[vertices.length];
+
+            for (int i = 0; i < vertices.length; i += 3) {
+                float x = vertices[i];
+                float y = vertices[i + 1];
+                float z = vertices[i + 2];
+
+                float length = (float) Math.sqrt(x * x + y * y + z * z);
+
+                if (length > 0) {
+                    normals[i] = x / length;
+                    normals[i + 1] = y / length;
+                    normals[i + 2] = z / length;
+                }
+            }
+
+            centerSphereBuffer = buffer(vertices);
+            centerSphereNormalBuffer = buffer(normals);
+            centerSphereVertexCount = sphere.getVertexCount();
+        }
+
+        private void drawCenterOfMass() {
+
+            if (!showCenterOfMass || centerOfMass == null ||
+                    centerSphereBuffer == null) {
+                return;
+            }
+
+            float[] markerModel = model.clone();
+
+            Matrix.translateM(
+                    markerModel, 0,
+                    centerOfMass[0],
+                    centerOfMass[1],
+                    centerOfMass[2]
+            );
+
+            // Tamanho da esfera
+            Matrix.scaleM(markerModel, 0, 0.025f, 0.025f, 0.025f);
+
+            float[] markerMV = new float[16];
+            float[] markerMVP = new float[16];
+
+            Matrix.multiplyMM(markerMV, 0, viewMatrix, 0, markerModel, 0);
+            Matrix.multiplyMM(markerMVP, 0, projection, 0, markerMV, 0);
+
+            GLES30.glUseProgram(objectProgram);
+
+            GLES30.glUniformMatrix4fv(mvpLocation, 1, false, markerMVP, 0);
+            GLES30.glUniformMatrix4fv(mvLocation, 1, false, markerMV, 0);
+
+            GLES30.glUniform3f(
+                    GLES30.glGetUniformLocation(objectProgram, "uColor"),
+                    1f, 0f, 0f
+            );
+
+            GLES30.glUniform1f(
+                    GLES30.glGetUniformLocation(objectProgram, "uAlpha"),
+                    1f
+            );
+
+            GLES30.glUniform1i(
+                    GLES30.glGetUniformLocation(objectProgram, "uUseVertexColor"),
+                    0
+            );
+
+            GLES30.glEnableVertexAttribArray(objectNormal);
+            GLES30.glVertexAttribPointer(
+                    objectNormal, 3, GLES30.GL_FLOAT,
+                    false, 0, centerSphereNormalBuffer
+            );
+
+            GLES30.glEnableVertexAttribArray(objectPosition);
+            GLES30.glVertexAttribPointer(
+                    objectPosition, 3, GLES30.GL_FLOAT,
+                    false, 0, centerSphereBuffer
+            );
+
+            GLES30.glDrawArrays(
+                    GLES30.GL_TRIANGLES, 0, centerSphereVertexCount
+            );
+
+            GLES30.glDisableVertexAttribArray(objectPosition);
+            GLES30.glDisableVertexAttribArray(objectNormal);
+        }
+
         @Override
         public void onDrawFrame(GL10 gl) {
             GLES30.glClear(
@@ -641,7 +777,6 @@ public class RealidadeAumentada extends AppCompatActivity {
             }
         }
 
-        // Desenha a imagem da câmera como fundo, em um retângulo que cobre a tela toda.
         private void drawCamera(Frame frame) {
             GLES30.glDisable(GLES30.GL_DEPTH_TEST);
             GLES30.glUseProgram(cameraProgram);
@@ -680,8 +815,6 @@ public class RealidadeAumentada extends AppCompatActivity {
             GLES30.glEnable(GLES30.GL_DEPTH_TEST);
         }
 
-        // Tenta fixar o modelo no ponto tocado: primeiro procura um plano detectado;
-        // se não encontrar, usa o posicionamento instantâneo (aproximado).
         private void placeAnchor(Frame frame) {
             List<HitResult> hits = frame.hitTest(tapX, tapY);
 
@@ -714,7 +847,6 @@ public class RealidadeAumentada extends AppCompatActivity {
             showMessage("Não foi possível posicionar neste ponto. Aponte para uma área com detalhes e toque novamente.");
         }
 
-        // Mostra uma mensagem rápida (Toast) na tela.
         private void showMessage(String message) {
             activity.runOnUiThread(() ->
                     Toast.makeText(
@@ -725,7 +857,6 @@ public class RealidadeAumentada extends AppCompatActivity {
             );
         }
 
-        // Desenha o modelo na posição da âncora, aplicando rotação e escala, com as matrizes de câmera do ARCore.
         private void drawModel(Frame frame) {
             anchor.getPose().toMatrix(model, 0);
             Matrix.rotateM(model, 0, verticalRotation, 1, 0, 0);
@@ -748,26 +879,84 @@ public class RealidadeAumentada extends AppCompatActivity {
                     mvpLocation, 1, false, mvp, 0);
 
             GLES30.glUniformMatrix4fv(mvLocation, 1, false, mv, 0);
-            GLES30.glUniform3f(GLES30.glGetUniformLocation(objectProgram, "uColor"),
-                    0.20f, 0.62f, 0.95f);
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(objectProgram, "uAlpha"), 1f);
+            // Desenha primeiro o centro de massa
+            if (showCenterOfMass) {
+                GLES30.glDisable(GLES30.GL_BLEND);
+                GLES30.glDepthMask(true);
+
+                drawCenterOfMass();
+
+                // Recupera as matrizes da malha
+                GLES30.glUseProgram(objectProgram);
+
+                GLES30.glUniformMatrix4fv(
+                        mvpLocation, 1, false, mvp, 0
+                );
+
+                GLES30.glUniformMatrix4fv(
+                        mvLocation, 1, false, mv, 0
+                );
+            }
+
+// Cor original do modelo
+            GLES30.glUniform3f(
+                    GLES30.glGetUniformLocation(objectProgram, "uColor"),
+                    0.20f, 0.62f, 0.95f
+            );
+
+// Configura a translucidez
+            if (showCenterOfMass) {
+                GLES30.glUniform1f(
+                        GLES30.glGetUniformLocation(objectProgram, "uAlpha"),
+                        0.65f
+                );
+
+                GLES30.glEnable(GLES30.GL_BLEND);
+
+                GLES30.glBlendFunc(
+                        GLES30.GL_SRC_ALPHA,
+                        GLES30.GL_ONE_MINUS_SRC_ALPHA
+                );
+
+                GLES30.glDepthMask(false);
+
+            } else {
+                GLES30.glUniform1f(
+                        GLES30.glGetUniformLocation(objectProgram, "uAlpha"),
+                        1f
+                );
+
+                GLES30.glDisable(GLES30.GL_BLEND);
+                GLES30.glDepthMask(true);
+            }
+
+// Desenha o modelo
             GLES30.glEnableVertexAttribArray(objectNormal);
-            GLES30.glVertexAttribPointer(objectNormal, 3, GLES30.GL_FLOAT,
-                    false, 0, normalBuffer);
+
+            GLES30.glVertexAttribPointer(
+                    objectNormal, 3, GLES30.GL_FLOAT,
+                    false, 0, normalBuffer
+            );
+
             GLES30.glEnableVertexAttribArray(objectPosition);
+
             GLES30.glVertexAttribPointer(
                     objectPosition, 3, GLES30.GL_FLOAT,
-                    false, 0, modelBuffer);
+                    false, 0, modelBuffer
+            );
 
             GLES30.glDrawArrays(
-                    GLES30.GL_TRIANGLES, 0,
-                    modelVertexCount);
+                    GLES30.GL_TRIANGLES, 0, modelVertexCount
+            );
+
+// Restaura o estado
+            GLES30.glDepthMask(true);
+            GLES30.glDisable(GLES30.GL_BLEND);
 
             GLES30.glDisableVertexAttribArray(objectPosition);
             GLES30.glDisableVertexAttribArray(objectNormal);
         }
 
-        // Converte um array de floats em FloatBuffer nativo, formato exigido pelo OpenGL.
         private static FloatBuffer buffer(float[] data) {
             FloatBuffer result = ByteBuffer
                     .allocateDirect(data.length * 4)
@@ -779,7 +968,6 @@ public class RealidadeAumentada extends AppCompatActivity {
             return result;
         }
 
-        // Compila os dois shaders e os liga em um programa; lança exceção se houver erro.
         private static int createProgram(
                 String vertexSource, String fragmentSource) {
 
@@ -809,7 +997,6 @@ public class RealidadeAumentada extends AppCompatActivity {
             return program;
         }
 
-        // Compila um shader; lança exceção se houver erro.
         private static int compileShader(
                 int type, String source) {
 

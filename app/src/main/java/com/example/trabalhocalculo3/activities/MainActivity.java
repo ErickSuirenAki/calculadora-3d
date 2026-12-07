@@ -94,25 +94,27 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.infoUnit).setOnClickListener(v ->
                 showInfo("Unidade de medida",
                         "Define como as dimensões do modelo 3D serão interpretadas nos cálculos, bem como a escala dos resultados de volume," +
-                        " coodernadas do centro de massa e do tensor de inércia.\n\n")
+                        " coodernadas do centro de massa e do tensor de inércia.\n\n"
+                )
         );
 
         // Informações sobre densidade
         findViewById(R.id.infoDensity).setOnClickListener(v ->
                 showInfo("Densidade",
                         "Indica quanta massa por unidade de volume de material.\n\n" +
-                                "Ajuste o controle conforme o material da peça.")
+                                "Ajuste o controle conforme o material da peça."
+                )
         );
 
         //Informções sobre Centro de massa
 
-        findViewById(R.id.infoCenterOfMass).setOnClickListener(v -> {
+        findViewById(R.id.infoCenterOfMass).setOnClickListener(v ->
             showInfo(
                     "Centro de massa",
                     "Ponto imaginário que representa como a massa está distribuída em um objeto. Pode ser entendido como seu ponto de equilíbrio. \n\n" +
                             "Em objetos irregulares, esse ponto pode não coincidir com o centro geométrico."
-            );
-        });
+            )
+        );
 
         // Informações sobre os resultados
         findViewById(R.id.infoResults).setOnClickListener(v ->
@@ -121,9 +123,7 @@ public class MainActivity extends AppCompatActivity {
                                 "Massa: quantidade de matéria calculada a partir do volume e da densidade. O cálculo considera a peça totalmente maciça\n\n" +
                                 "Tensor de inércia: matriz que descreve como a massa está distribuída em relação aos eixos X, Y e Z.\n" +
                                 "A diagonal(Ixx, Iyy, Izz) traz os momentos de inércia de cada eixo."
-
-
-                        )
+                )
         );
 
         btnImportStl.setOnClickListener(v -> {
@@ -133,9 +133,7 @@ public class MainActivity extends AppCompatActivity {
         setSupportActionBar(toolbar);
         if (getSupportActionBar() != null) {
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-            getSupportActionBar().setDisplayShowHomeEnabled(true);
         }
-
         toolbar.setNavigationOnClickListener(v -> {
             finish();
         });
@@ -265,20 +263,6 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        ArCoreApk.Availability availability = ArCoreApk.getInstance().checkAvailability(this);
-
-        if (availability.isUnsupported()) {
-            new androidx.appcompat.app.AlertDialog.Builder(this)
-                    .setTitle("Realidade aumentada indisponível").setIcon(R.mipmap.ic_launcher)
-                    .setMessage("Este dispositivo não oferece suporte aos serviços " +
-                                    "necessários para executar a realidade aumentada. " +
-                                    "Você ainda pode utilizar normalmente as ferramentas " +
-                                    "de visualização e cálculo de modelos 3D."
-                    )
-                    .setPositiveButton("Ok", (dialog, which) -> finish())
-                    .setOnCancelListener(dialog -> finish()).show();
-            return;
-        }
     }
 
     // Chamado depois que o usuário escolhe um arquivo: valida a extensão .stl e o tamanho (até 50 MB),
