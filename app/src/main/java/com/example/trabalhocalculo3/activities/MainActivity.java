@@ -1,7 +1,10 @@
 package com.example.trabalhocalculo3.activities;
 
+import android.content.res.AssetFileDescriptor;
+import android.database.Cursor;
 import android.os.Bundle;
 
+import android.provider.OpenableColumns;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.Button;
@@ -12,7 +15,10 @@ import android.widget.TextView;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.Toolbar;
+
 import android.net.Uri;
 
 import com.example.trabalhocalculo3.R;
@@ -34,9 +40,12 @@ import com.example.trabalhocalculo3.graphics.GraphSurfaceView;
 import com.example.trabalhocalculo3.util.ResultFormatter;
 import com.example.trabalhocalculo3.util.Unit;
 import com.example.trabalhocalculo3.util.UnitSelectionDialog;
+import com.google.ar.core.ArCoreApk;
 
 
 public class MainActivity extends AppCompatActivity {
+
+    private Toolbar toolbar;
     private TextView txtDensityLabel;
     private TextView txtResults;
 
@@ -61,6 +70,7 @@ public class MainActivity extends AppCompatActivity {
     private GraphSurfaceView graphView;
     private CheckBox chkShowCenterOfMass;
     private CalculationResult currentResult = new CalculationResult();
+    private static final long MAX_STL_BYTES = 50L * 1024L * 1024L;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -76,9 +86,56 @@ public class MainActivity extends AppCompatActivity {
         txtResults = findViewById(R.id.txtResults);
         spinner = findViewById(R.id.spinner);
         chkShowCenterOfMass = findViewById(R.id.checkBoxCenterOfMass);
+        toolbar = findViewById(R.id.toolbar);
+
+        // Informações sobre unidade de medida
+        findViewById(R.id.infoUnit).setOnClickListener(v ->
+                showInfo("Unidade de medida",
+                        "Define como as dimensões do modelo 3D serão interpretadas nos cálculos, bem como a escala dos resultados de volume," +
+                        " coodernadas do centro de massa e do tensor de inércia.\n\n")
+        );
+
+        // Informações sobre densidade
+        findViewById(R.id.infoDensity).setOnClickListener(v ->
+                showInfo("Densidade",
+                        "Indica quanta massa por unidade de volume de material.\n\n" +
+                                "Ajuste o controle conforme o material da peça.")
+        );
+
+        //Informções sobre Centro de massa
+
+        findViewById(R.id.infoCenterOfMass).setOnClickListener(v -> {
+            showInfo(
+                    "Centro de massa",
+                    "Ponto imaginário que representa como a massa está distribuída em um objeto. Pode ser entendido como seu ponto de equilíbrio. \n\n" +
+                            "Em objetos irregulares, esse ponto pode não coincidir com o centro geométrico."
+            );
+        });
+
+        // Informações sobre os resultados
+        findViewById(R.id.infoResults).setOnClickListener(v ->
+                showInfo("Resultados dos cálculos",
+                        "Volume: espaço ocupado pelo objeto. Calculado a partir da malha triangular do modelo\n\n" +
+                                "Massa: quantidade de matéria calculada a partir do volume e da densidade. O cálculo considera a peça totalmente maciça\n\n" +
+                                "Tensor de inércia: matriz que descreve como a massa está distribuída em relação aos eixos X, Y e Z.\n" +
+                                "A diagonal(Ixx, Iyy, Izz) traz os momentos de inércia de cada eixo."
+
+
+                        )
+        );
 
         btnImportStl.setOnClickListener(v -> {
-            openStlLauncher.launch(new String[]{"*/*"});
+            openStlLauncher.launch(new String[]{"model/stl", "application/octet-stream", "*/*"});
+        });
+
+        setSupportActionBar(toolbar);
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+            getSupportActionBar().setDisplayShowHomeEnabled(true);
+        }
+
+        toolbar.setNavigationOnClickListener(v -> {
+            finish();
         });
 
         seekDensity.setProgress(500);
@@ -194,11 +251,43 @@ public class MainActivity extends AppCompatActivity {
         executor.shutdownNow();
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        ArCoreApk.Availability availability = ArCoreApk.getInstance().checkAvailability(this);
+
+        if (availability.isUnsupported()) {
+            new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("Realidade aumentada indisponível").setIcon(R.mipmap.ic_launcher)
+                    .setMessage("Este dispositivo não oferece suporte aos serviços " +
+                                    "necessários para executar a realidade aumentada. " +
+                                    "Você ainda pode utilizar normalmente as ferramentas " +
+                                    "de visualização e cálculo de modelos 3D."
+                    )
+                    .setPositiveButton("Ok", (dialog, which) -> finish())
+                    .setOnCancelListener(dialog -> finish()).show();
+            return;
+        }
+    }
+
     private void onStlSelected(Uri uri) {
         if (uri == null) {
             txtImportStatus.setText("Seleção cancelada.");
             return;
         }
+        // Verifica a extensão do arquivo
+        String fileName = getFileName(uri);
+        if (!fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".stl")) {
+            showImportError("Arquivo incompatível", "O arquivo selecionado não possui a extensão STL. Selecione um modelo no formato .stl.");
+            return;
+        }
+        // Verifica o tamanho do arquivo
+        long fileSize = getFileSize(uri);
+        if (fileSize > MAX_STL_BYTES) {
+            showImportError("Não foi possível carregar o modelo", "O arquivo selecionado excede o limite de 50 MB desta versão do aplicativo.");
+            return;
+        }
+
         chkShowCenterOfMass.setChecked(false);
 
         UnitSelectionDialog.show(this, (selectedUnit, position) -> {
@@ -235,6 +324,7 @@ public class MainActivity extends AppCompatActivity {
                     bboxMax = bb[1];
 
                     chkShowCenterOfMass.setVisibility(View.VISIBLE);
+                    findViewById(R.id.layoutCenterOfMass).setVisibility(View.VISIBLE);
                     updateDensityControls();
 
                     sendMeshToRenderer(mesh);   // setMesh limpa as cores antigas
@@ -245,8 +335,17 @@ public class MainActivity extends AppCompatActivity {
 
             } catch (Exception e) {
                 runOnUiThread(() -> {
-                    txtImportStatus.setText(e.getMessage());
+                    txtImportStatus.setText(
+                            "Falha na importação do arquivo."
+                    );
+
                     btnImportStl.setEnabled(true);
+
+                    showImportError(
+                            "Arquivo incompatível",
+                            "Não foi possível interpretar o arquivo selecionado. " +
+                                    "Verifique se ele é um STL válido e se não está corrompido."
+                    );
                 });
             }
         });
@@ -288,5 +387,41 @@ public class MainActivity extends AppCompatActivity {
 
     private static double progressToDensity(int progress) {
         return Math.pow(10, (progress - 500) / 250.0);
+    }
+
+    private void showInfo(String title, String message) {
+        new AlertDialog.Builder(this).setTitle(title).setIcon(R.mipmap.ic_launcher).setMessage(message).setPositiveButton("Ok", null).show();
+    }
+
+    private void showImportError(String title, String message) {
+        new AlertDialog.Builder(this).setTitle(title).setIcon(R.mipmap.ic_launcher).setMessage(message).setPositiveButton("Ok", null).show();
+    }
+
+    private String getFileName(Uri uri) {
+
+        String name = uri.getLastPathSegment();
+
+        try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+
+                if (index >= 0) {
+                    name = cursor.getString(index);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return name == null ? "arquivo" : name;
+    }
+
+    private long getFileSize(Uri uri) {
+
+        try (AssetFileDescriptor descriptor = getContentResolver().openAssetFileDescriptor(uri, "r")) {
+
+            return descriptor == null ? -1 : descriptor.getLength();
+
+        } catch (Exception e) {
+            return -1;
+        }
     }
 }
