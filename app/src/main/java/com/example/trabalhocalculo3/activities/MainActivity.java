@@ -31,6 +31,7 @@ import com.example.trabalhocalculo3.mathMotor.density.MassPropertiesCalculator;
 import com.example.trabalhocalculo3.mesh.Mesh3D;
 import com.example.trabalhocalculo3.mesh.MeshImporter;
 
+import java.io.File;
 import java.io.InputStream;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -318,6 +319,25 @@ public class MainActivity extends AppCompatActivity {
 
         //Parsing fora da main thread.
         executor.execute(() -> {
+            // Abre o arquivo só para descobrir o tamanho
+            long fileSize = -1;
+            try (AssetFileDescriptor afd = getContentResolver().openAssetFileDescriptor(uri, "r")) {
+                if (afd != null) fileSize = afd.getLength();
+            } catch (Exception ignored) {
+            }
+
+            // Se passar de 100 MB, abre a tela de erro e não importa
+            if (fileSize > MAX_STL_BYTES) {
+                String fileName = getFileName(uri);
+                long size = fileSize;
+                runOnUiThread(() -> {
+                    txtImportStatus.setText("Arquivo grande demais.");
+                    btnImportStl.setEnabled(true);
+
+                });
+                return;
+            }
+
             try (InputStream inputStream = getContentResolver().openInputStream(uri)) {
                 if (inputStream == null) {
                     throw new Exception("Não foi possível abrir o arquivo.");
