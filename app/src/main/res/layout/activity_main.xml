@@ -84,15 +84,137 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:layout_marginBottom="12dp"
-                android:textColor="#757575"
-                android:textSize="13sp"
-                tools:text="Nenhum objeto importado" />
+                android:accessibilityLiveRegion="polite"
+                android:drawablePadding="4dp"
+                android:textColor="@color/stl_status_neutral"
+                android:textSize="12sp"
+                android:visibility="gone" />
 
-            <com.example.trabalhocalculo3.graphics.GraphSurfaceView
-                android:id="@+id/graphView"
+            <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="250dp"
-                android:layout_marginTop="4dp" />
+                android:layout_marginTop="4dp"
+                android:background="@color/stl_viewer_background">
+
+                <com.example.trabalhocalculo3.graphics.GraphSurfaceView
+                    android:id="@+id/graphView"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <LinearLayout
+                    android:id="@+id/stlEmptyOverlay"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@color/stl_viewer_background"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="24dp"
+                    android:paddingVertical="8dp">
+
+                    <TextView
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:background="@drawable/stl_empty_badge"
+                        android:gravity="center"
+                        android:importantForAccessibility="no"
+                        android:text="@string/stl_badge"
+                        android:textColor="@color/stl_viewer_accent"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center"
+                        android:text="@string/stl_empty_title"
+                        android:textColor="@color/white"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center"
+                        android:maxLines="3"
+                        android:text="@string/stl_empty_help"
+                        android:textColor="@color/stl_viewer_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <androidx.constraintlayout.widget.ConstraintLayout
+                    android:id="@+id/stlLoadingOverlay"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@color/stl_viewer_background"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="vertical"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent"
+                        app:layout_constraintWidth_percent="0.65">
+
+                        <com.google.android.material.progressindicator.CircularProgressIndicator
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:importantForAccessibility="no"
+                            android:indeterminate="true"
+                            app:indicatorColor="@color/stl_viewer_accent"
+                            app:indicatorInset="0dp"
+                            app:indicatorSize="36dp"
+                            app:trackThickness="3dp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:gravity="center"
+                            android:importantForAccessibility="no"
+                            android:text="@string/stl_import_loading"
+                            android:textColor="@color/white"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:gravity="center"
+                            android:text="@string/stl_loading_help"
+                            android:textColor="@color/stl_viewer_secondary"
+                            android:textSize="12sp" />
+
+                        <com.google.android.material.progressindicator.LinearProgressIndicator
+                            android:id="@+id/stlImportProgress"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:contentDescription="@string/stl_import_progress"
+                            android:indeterminate="true"
+                            app:indicatorColor="@color/stl_viewer_accent"
+                            app:trackColor="@color/stl_viewer_track"
+                            app:trackCornerRadius="2dp"
+                            app:trackThickness="4dp" />
+
+                        <TextView
+                            android:id="@+id/stlImportPercent"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:importantForAccessibility="no"
+                            android:textColor="@color/stl_viewer_accent"
+                            android:textSize="12sp"
+                            android:visibility="gone" />
+                    </LinearLayout>
+                </androidx.constraintlayout.widget.ConstraintLayout>
+            </FrameLayout>
 
             <LinearLayout
                 android:id="@+id/layoutCenterOfMass"

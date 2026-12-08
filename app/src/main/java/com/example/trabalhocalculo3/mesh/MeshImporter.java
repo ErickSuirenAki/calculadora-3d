@@ -13,12 +13,20 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.StringTokenizer;
+import java.util.function.IntConsumer;
 
 // melhorar o tratamento de excessões
 public class MeshImporter {
     // Lê um arquivo STL, detecta se é binário ou ASCII e retorna a malha.
     // Se o arquivo estiver vazio ou for inválido, retorna uma malha com posições nulas.
+    public static final int INDETERMINATE_PROGRESS = -1;
+
     public static Mesh3D importStl(InputStream inputStream) {
+        return importStl(inputStream, -1, null);
+    }
+
+    // Reporta a proporção de bytes lidos e sinaliza a etapa de interpretação como indeterminada.
+    public static Mesh3D importStl(InputStream inputStream, long totalBytes, IntConsumer progress) {
         Mesh3D mesh = new Mesh3D(null, null);
 
         if (inputStream == null) {
@@ -26,7 +34,10 @@ public class MeshImporter {
         }
 
         try {
-            byte[] data = readAllBytes(inputStream);
+            byte[] data = readAllBytes(inputStream, totalBytes, progress);
+            if (progress != null && totalBytes > 0) {
+                progress.accept(INDETERMINATE_PROGRESS);
+            }
 
             if (data.length == 0) { // arquivo vazio
                 return mesh;
@@ -49,13 +60,25 @@ public class MeshImporter {
         return mesh;
     }
     // Lê todo o conteúdo do InputStream para um array de bytes.
-    private static byte[] readAllBytes(InputStream inputStream) throws IOException {
+    private static byte[] readAllBytes(InputStream inputStream, long totalBytes, IntConsumer progress)
+            throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         byte[] buffer = new byte[8192];
 
         int read;
+        int lastPercent = 0;
+        if (progress != null) {
+            progress.accept(totalBytes > 0 ? lastPercent : INDETERMINATE_PROGRESS);
+        }
         while ((read = inputStream.read(buffer)) != -1) {
             output.write(buffer, 0, read);
+            if (progress != null && totalBytes > 0) {
+                int percent = (int) Math.min(100L, output.size() * 100L / totalBytes);
+                if (percent != lastPercent) {
+                    progress.accept(percent);
+                    lastPercent = percent;
+                }
+            }
         }
         return output.toByteArray();
     }

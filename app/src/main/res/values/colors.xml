@@ -13,4 +13,12 @@
     <color name="white">#FFFFFF</color>
     <color name="black">#000000</color>
     <color name="dark_gray">#121212</color> <!-- Fundo de cards/dialogs no modo escuro -->
+
+    <color name="stl_viewer_background">#0D0D0D</color>
+    <color name="stl_viewer_accent">#C9ABFF</color>
+    <color name="stl_viewer_secondary">#CCCCCC</color>
+    <color name="stl_viewer_track">#382453</color>
+    <color name="stl_status_neutral">#616161</color>
+    <color name="stl_status_success">#2E7D32</color>
+    <color name="stl_status_error">#B3261E</color>
 </resources>

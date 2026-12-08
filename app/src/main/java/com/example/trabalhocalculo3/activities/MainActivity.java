@@ -38,7 +38,6 @@ import com.example.trabalhocalculo3.mathMotor.density.MassPropertiesCalculator;
 import com.example.trabalhocalculo3.mesh.Mesh3D;
 import com.example.trabalhocalculo3.mesh.MeshImporter;
 
-import java.io.File;
 import java.io.InputStream;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -49,10 +48,12 @@ import com.example.trabalhocalculo3.util.ResultFormatter;
 import com.example.trabalhocalculo3.util.StlFilePicker;
 import com.example.trabalhocalculo3.util.Unit;
 import com.example.trabalhocalculo3.util.UnitSelectionDialog;
-import com.google.ar.core.ArCoreApk;
+import com.google.android.material.progressindicator.LinearProgressIndicator;
 
 
 public class MainActivity extends AppCompatActivity {
+
+    private enum ImportState { EMPTY, LOADING, SUCCESS, ERROR }
 
     private Toolbar toolbar;
     private TextView txtDensityLabel;
@@ -75,6 +76,11 @@ public class MainActivity extends AppCompatActivity {
 
     private Button btnImportStl;
     private TextView txtImportStatus;
+    private View stlEmptyOverlay;
+    private View stlLoadingOverlay;
+    private LinearProgressIndicator stlImportProgress;
+    private TextView stlImportPercent;
+    private ImportState importState = ImportState.EMPTY;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private Mesh3D currentMesh;
     private final ActivityResultLauncher<String[]> openStlLauncher = registerForActivityResult(
@@ -106,6 +112,10 @@ public class MainActivity extends AppCompatActivity {
 
         btnImportStl = findViewById(R.id.btnImport);
         txtImportStatus = findViewById(R.id.textImportStatus);
+        stlEmptyOverlay = findViewById(R.id.stlEmptyOverlay);
+        stlLoadingOverlay = findViewById(R.id.stlLoadingOverlay);
+        stlImportProgress = findViewById(R.id.stlImportProgress);
+        stlImportPercent = findViewById(R.id.stlImportPercent);
         SeekBar seekDensity = findViewById(R.id.seekDensity);
         txtDensityLabel = findViewById(R.id.txtDensityLabel);
         txtResults = findViewById(R.id.txtResults);
@@ -275,16 +285,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
 
-    // Envia a malha importada para o renderizador 3D.
-    private void sendMeshToRenderer(Mesh3D mesh) {
-        if (graphView == null || mesh == null) {
-            return;
-        }
-
-        graphView.getRenderer().setMesh(mesh);
-        graphView.requestRender();
-    }
-
     // Recalcula massa, centro de massa, tensor e cores de densidade em segundo plano.
     // Se um novo cálculo for pedido antes de terminar, o resultado antigo é descartado.
     private void updateResults() {
@@ -316,112 +316,136 @@ public class MainActivity extends AppCompatActivity {
         executor.shutdownNow();
     }
 
-    // Verifica se o aparelho suporta ARCore; se não suportar, mostra um aviso e fecha a tela ao confirmar.
-    @Override
-    protected void onResume() {
-        super.onResume();
+    private void showImportState(ImportState state, int statusText) {
+        importState = state;
+        boolean loading = state == ImportState.LOADING;
+        boolean success = state == ImportState.SUCCESS;
+        stlEmptyOverlay.setVisibility(!loading && currentMesh == null ? View.VISIBLE : View.GONE);
+        stlLoadingOverlay.setVisibility(loading ? View.VISIBLE : View.GONE);
+        btnImportStl.setEnabled(!loading);
+
+        txtImportStatus.setVisibility(state == ImportState.EMPTY ? View.GONE : View.VISIBLE);
+        if (statusText != 0) txtImportStatus.setText(statusText);
+        int statusColor = success ? R.color.stl_status_success
+                : state == ImportState.ERROR ? R.color.stl_status_error : R.color.stl_status_neutral;
+        txtImportStatus.setTextColor(getColor(statusColor));
+        txtImportStatus.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                success ? R.drawable.ic_stl_import_success : 0, 0, 0, 0);
     }
 
-    // Chamado depois que o usuário escolhe um arquivo: valida a extensão .stl e o tamanho (até 50 MB),
-    // pergunta a unidade do modelo e inicia a importação.
+    private void showImportProgress(int percent) {
+        if (importState != ImportState.LOADING || isFinishing() || isDestroyed()) return;
+        boolean indeterminate = percent == MeshImporter.INDETERMINATE_PROGRESS;
+        if (stlImportProgress.isIndeterminate() != indeterminate) {
+            // O indicador do Material exige que a barra esteja oculta ao trocar de modo.
+            stlImportProgress.setVisibility(View.INVISIBLE);
+            stlImportProgress.setIndeterminate(indeterminate);
+            stlImportProgress.setVisibility(View.VISIBLE);
+        }
+        if (!indeterminate) {
+            stlImportProgress.setProgressCompat(percent, false);
+            stlImportPercent.setText(getString(R.string.stl_progress_percent, percent));
+        }
+        stlImportPercent.setVisibility(indeterminate ? View.GONE : View.VISIBLE);
+    }
+
     private void onStlSelected(Uri uri) {
-        if (uri == null) {
-            txtImportStatus.setText("Seleção cancelada.");
-            return;
-        }
-        // Verifica a extensão do arquivo
-        String fileName = getFileName(uri);
-        if (!fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".stl")) {
-            showImportError("Arquivo incompatível", "O arquivo selecionado não possui a extensão STL. Selecione um modelo no formato .stl.");
-            return;
-        }
-        // Verifica o tamanho do arquivo
-        long fileSize = getFileSize(uri);
-        if (fileSize > MAX_STL_BYTES) {
-            txtImportStatus.setText("Arquivo grande demais.");
-            importErrorLauncher.launch(new Intent(this, ImportErrorActivity.class));
-            return;
-        }
+        if (uri == null || importState == ImportState.LOADING) return;
 
-        chkShowCenterOfMass.setChecked(false);
-
-        UnitSelectionDialog.show(this, (selectedUnit, position) -> {
-            modelUnit = selectedUnit;
-            displayUnit = selectedUnit;
-            spinner.setSelection(position);
-            importStl(uri);
+        // Provedores de documentos podem buscar os metadados fora do dispositivo.
+        btnImportStl.setEnabled(false);
+        executor.execute(() -> {
+            String fileName = getFileName(uri);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                btnImportStl.setEnabled(true);
+                if (!fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".stl")) {
+                    showImportState(ImportState.ERROR, R.string.stl_import_error);
+                    showImportError("Arquivo incompatível",
+                            "O arquivo selecionado não possui a extensão STL. Selecione um modelo no formato .stl.");
+                    return;
+                }
+                UnitSelectionDialog.show(this,
+                        (selectedUnit, position) -> importStl(uri, selectedUnit, position));
+            });
         });
     }
 
-    // Importa o STL em segundo plano; ao terminar, atualiza a interface, envia a malha ao renderizador e dispara os cálculos.
-    private void importStl(Uri uri) {
-        txtImportStatus.setText("Importando STL...");
-        btnImportStl.setEnabled(false);
+    private void importStl(Uri uri, Unit selectedUnit, int unitPosition) {
+        showImportState(ImportState.LOADING, R.string.stl_import_loading);
+        showImportProgress(MeshImporter.INDETERMINATE_PROGRESS);
 
-        //Parsing fora da main thread.
         executor.execute(() -> {
-            // Abre o arquivo só para descobrir o tamanho
-            long fileSize = -1;
-            try (AssetFileDescriptor afd = getContentResolver().openAssetFileDescriptor(uri, "r")) {
-                if (afd != null) fileSize = afd.getLength();
-            } catch (Exception ignored) {
-            }
-
-            // Se passar de 100 MB, abre a tela de erro e não importa
-            if (fileSize > MAX_STL_BYTES) {
+            Mesh3D mesh;
+            try (AssetFileDescriptor descriptor = getContentResolver().openAssetFileDescriptor(uri, "r")) {
+                if (descriptor == null) throw new java.io.IOException("Não foi possível abrir o arquivo.");
+                long fileSize = descriptor.getLength();
+                if (fileSize > MAX_STL_BYTES) {
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        showImportState(ImportState.ERROR, R.string.stl_file_too_large);
+                        importErrorLauncher.launch(new Intent(this, ImportErrorActivity.class));
+                    });
+                    return;
+                }
+                try (InputStream inputStream = descriptor.createInputStream()) {
+                    mesh = MeshImporter.importStl(inputStream, fileSize,
+                            percent -> runOnUiThread(() -> showImportProgress(percent)));
+                }
+                float[] positions = mesh.getPositions();
+                float[] normals = mesh.getNormals();
+                if (positions == null || positions.length == 0 || normals == null
+                        || normals.length != positions.length) {
+                    throw new java.io.IOException("Malha STL inválida.");
+                }
+            } catch (Exception e) {
                 runOnUiThread(() -> {
-                    txtImportStatus.setText("Arquivo grande demais.");
-                    btnImportStl.setEnabled(true);
-                    importErrorLauncher.launch(new Intent(MainActivity.this, ImportErrorActivity.class));
+                    if (isFinishing() || isDestroyed()) return;
+                    showImportState(ImportState.ERROR, R.string.stl_import_error);
+                    showImportError("Arquivo incompatível",
+                            "Não foi possível interpretar o arquivo selecionado. "
+                                    + "Verifique se ele é um STL válido e se não está corrompido.");
                 });
                 return;
             }
 
-            try (InputStream inputStream = getContentResolver().openInputStream(uri)) {
-                if (inputStream == null) {
-                    throw new Exception("Não foi possível abrir o arquivo.");
-
-                }
-
-                Mesh3D mesh = MeshImporter.importStl(inputStream);
-                if(mesh.getPositions() == null || mesh.getNormals() == null){
-                    throw new Exception("erro na importação.");
-                }
-                currentMesh = mesh;
-                runOnUiThread(() -> {
-                    txtImportStatus.setText("Importação concluída com sucesso");
-                    btnImportStl.setEnabled(true);
-
-                    float[][] bb = mesh.getBoundingBox();
-                    bboxMin = bb[0];
-                    bboxMax = bb[1];
-
-                    chkShowCenterOfMass.setVisibility(View.VISIBLE);
-                    findViewById(R.id.layoutCenterOfMass).setVisibility(View.VISIBLE);
-                    updateDensityControls();
-
-                    sendMeshToRenderer(mesh);   // setMesh limpa as cores antigas
-                    graphView.getRenderer().setShowCenterOfMass(chkShowCenterOfMass.isChecked());
-
-                    updateResults();            // massa, centro de massa, tensor e cores
-                });
-
-            } catch (Exception e) {
-                runOnUiThread(() -> {
-                    txtImportStatus.setText(
-                            "Falha na importação do arquivo."
-                    );
-
-                    btnImportStl.setEnabled(true);
-
-                    showImportError(
-                            "Arquivo incompatível",
-                            "Não foi possível interpretar o arquivo selecionado. " +
-                                    "Verifique se ele é um STL válido e se não está corrompido."
-                    );
-                });
-            }
+            float[][] bounds = mesh.getBoundingBox();
+            runOnUiThread(() -> queueImportedMesh(mesh, bounds, selectedUnit, unitPosition));
         });
+    }
+
+    private void queueImportedMesh(Mesh3D mesh, float[][] bounds, Unit selectedUnit, int unitPosition) {
+        if (isFinishing() || isDestroyed()) return;
+
+        Mesh3D previousMesh = currentMesh;
+        graphView.queueEvent(() -> graphView.getRenderer().setMesh(mesh, drawn -> {
+            if (!drawn) {
+                graphView.getRenderer().setMesh(previousMesh, null);
+            }
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (!drawn) {
+                    showImportState(ImportState.ERROR, R.string.stl_import_error);
+                    showImportError("Falha na visualização", "Não foi possível desenhar o modelo 3D.");
+                    return;
+                }
+
+                currentMesh = mesh;
+                bboxMin = bounds[0];
+                bboxMax = bounds[1];
+                modelUnit = selectedUnit;
+                displayUnit = selectedUnit;
+                spinner.setSelection(unitPosition);
+
+                chkShowCenterOfMass.setChecked(false);
+                chkShowCenterOfMass.setVisibility(View.VISIBLE);
+                findViewById(R.id.layoutCenterOfMass).setVisibility(View.VISIBLE);
+                updateDensityControls();
+                updateResults();
+                showImportState(ImportState.SUCCESS, R.string.stl_import_success);
+            });
+        }));
+        graphView.requestRender();
     }
 
     // Cria a função de densidade conforme o modo escolhido: constante (rhoA) ou linear ao longo de um eixo,
@@ -521,17 +545,5 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception ignored) {
         }
         return name == null ? "arquivo" : name;
-    }
-
-    // Obtém o tamanho do arquivo em bytes; retorna -1 se não for possível.
-    private long getFileSize(Uri uri) {
-
-        try (AssetFileDescriptor descriptor = getContentResolver().openAssetFileDescriptor(uri, "r")) {
-
-            return descriptor == null ? -1 : descriptor.getLength();
-
-        } catch (Exception e) {
-            return -1;
-        }
     }
 }

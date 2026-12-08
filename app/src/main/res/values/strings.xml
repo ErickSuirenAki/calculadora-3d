@@ -1,5 +1,15 @@
 <resources>
     <string name="app_name">TrabalhoCalculo3</string>
+    <string name="stl_badge">3D</string>
+    <string name="stl_empty_title">Nenhum modelo carregado</string>
+    <string name="stl_empty_help">Toque em \'Importar objeto 3D\' para selecionar um arquivo .stl e visualizá-lo aqui.</string>
+    <string name="stl_import_loading">Importando STL...</string>
+    <string name="stl_loading_help">Lendo a malha de triângulos do arquivo</string>
+    <string name="stl_import_progress">Progresso da importação do STL</string>
+    <string name="stl_progress_percent">%1$d%%</string>
+    <string name="stl_import_success">Importação concluída com sucesso</string>
+    <string name="stl_import_error">Falha na importação do arquivo.</string>
+    <string name="stl_file_too_large">Arquivo grande demais.</string>
     <string name="ar_no_model">Importe um arquivo STL para visualizá-lo no ambiente.</string>
     <string name="ar_importing">Importando STL…</string>
     <string name="ar_awaiting_placement">Aponte a câmera para uma superfície e toque para posicionar o modelo.</string>

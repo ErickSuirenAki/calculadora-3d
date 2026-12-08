@@ -10,6 +10,7 @@ import com.example.trabalhocalculo3.mesh.Mesh3D;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
+import java.util.function.Consumer;
 
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
@@ -37,6 +38,7 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
     private static final float MAX_ZOOM = 4.0f;
 
     private Mesh3D mesh;
+    private Consumer<Boolean> firstDrawListener;
 
     private boolean drawLog = false;
 
@@ -95,7 +97,8 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
      */
 
     // Recebe uma nova malha para desenhar, apaga as cores antigas e reinicia a câmera.
-    public void setMesh(Mesh3D mesh) {
+    public void setMesh(Mesh3D mesh, Consumer<Boolean> firstDrawListener) {
+        this.firstDrawListener = firstDrawListener;
 
         this.mesh = mesh;
         densityColors = null;
@@ -323,7 +326,9 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
                         GLES30.GL_DEPTH_BUFFER_BIT
         );
 
-        if (shaderProgram == 0 || mesh == null) {
+        if (mesh == null) return;
+        if (shaderProgram == 0) {
+            finishFirstDraw(false);
             return;
         }
 
@@ -660,6 +665,14 @@ public class GraphRenderer implements GLSurfaceView.Renderer {
         GLES30.glDisableVertexAttribArray(1);
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0);
         GLES30.glDisableVertexAttribArray(2);
+        finishFirstDraw(error == GLES30.GL_NO_ERROR);
+    }
+
+    private void finishFirstDraw(boolean success) {
+        if (firstDrawListener == null) return;
+        Consumer<Boolean> listener = firstDrawListener;
+        firstDrawListener = null;
+        listener.accept(success);
     }
 
     /*
