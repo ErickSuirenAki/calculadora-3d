@@ -7,10 +7,11 @@
     android:background="?attr/colorSurface"
     android:orientation="vertical">
 
-    <androidx.appcompat.widget.Toolbar
+    <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/arToolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
+        android:layout_marginTop="8dp"
         android:background="?attr/colorPrimary"
         android:elevation="4dp"
         app:title="Realidade Aumentada"

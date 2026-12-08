@@ -9,10 +9,11 @@
     android:background="#FFFFFF"
     tools:context=".activities.MainActivity">
 
-    <androidx.appcompat.widget.Toolbar
+    <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
+        android:layout_marginTop="8dp"
         android:background="?attr/colorPrimary"
         android:elevation="4dp"
         app:title="Calculadora 3D"
