@@ -1,7 +1,6 @@
 package com.example.trabalhocalculo3.activities;
 
 import android.Manifest;
-import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.opengl.GLES11Ext;
 import android.opengl.GLES30;
@@ -26,6 +25,7 @@ import com.example.trabalhocalculo3.mathMotor.MassCalculator;
 import com.example.trabalhocalculo3.mesh.Mesh3D;
 import com.example.trabalhocalculo3.graphics.ModelShaders;
 import com.example.trabalhocalculo3.mesh.MeshImporter;
+import com.example.trabalhocalculo3.util.StlFilePicker;
 import java.io.InputStream;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -43,6 +43,7 @@ import com.google.ar.core.Config;
 import com.google.ar.core.Coordinates2d;
 import com.google.ar.core.Frame;
 import com.google.ar.core.HitResult;
+import com.google.ar.core.InstantPlacementPoint;
 import com.google.ar.core.Plane;
 import com.google.ar.core.Session;
 import com.google.ar.core.TrackingState;
@@ -52,11 +53,20 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.util.List;
+import java.util.Objects;
 
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
 public class RealidadeAumentada extends AppCompatActivity {
+
+    private enum PlacementState {
+        NO_MODEL, IMPORTING, AWAITING_PLACEMENT, PROVISIONAL, CONFIRMED;
+
+        boolean allowsPlacement() {
+            return this == AWAITING_PLACEMENT || this == PROVISIONAL;
+        }
+    }
 
     private static final int CAMERA_PERMISSION = 100;
     private Session session;
@@ -67,8 +77,17 @@ public class RealidadeAumentada extends AppCompatActivity {
     private final ExecutorService importer = Executors.newSingleThreadExecutor();
     private TextView instructions;
     private Button importButton;
-    private boolean hasModel;
-    private boolean importing;
+    private View placementActions;
+    private Button confirmButton;
+    private Button removeButton;
+    private Button repositionButton;
+    private PlacementState uiState = PlacementState.NO_MODEL;
+    private PlacementState rendererState = PlacementState.NO_MODEL;
+    private int placementMessage = R.string.ar_no_model;
+    private String trackingWarning;
+    private String importError;
+    private boolean canConfirm;
+    private volatile boolean placementActionPending;
     private float touchStartX, touchStartY;
     private boolean moved;
     private float lastTouchX, lastTouchY;
@@ -91,9 +110,9 @@ public class RealidadeAumentada extends AppCompatActivity {
             });
 
     private void importModel(Uri uri, double metersPerUnit) {
-        importing = true;
-        importButton.setEnabled(false);
-        instructions.setText("Importando STL…");
+        uiState = PlacementState.IMPORTING;
+        importError = null;
+        updateInterface();
         importer.execute(() -> {
             try (InputStream input = getContentResolver().openInputStream(uri)) {
                 Mesh3D mesh = MeshImporter.importStl(input);
@@ -132,26 +151,68 @@ public class RealidadeAumentada extends AppCompatActivity {
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     surfaceView.queueEvent(() -> {
-                        renderer.setModel(data, normalData, positions.length / 3);
-                        renderer.setCenterOfMass(centerMassAR);
-                        renderer.setShowCenterOfMass(false);
+                        renderer.setModel(data, normalData, positions.length / 3, centerMassAR);
+                        runOnUiThread(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            checkCenterOfMass.setChecked(false);
+                            uiState = rendererState;
+                            updateInterface();
+                        });
                     });
-                    hasModel = true;
-                    importing = false;
-                    importButton.setEnabled(true);
-                    instructions.setText("STL importado. Aponte para uma superfície e toque para posicionar a peça.");
-                    checkCenterOfMass.setChecked(false);
-                    checkCenterOfMass.setVisibility(View.VISIBLE);
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
-                    importing = false;
-                    importButton.setEnabled(true);
-                    instructions.setText("Não foi possível importar o STL. " + e.getMessage());
+                    uiState = rendererState;
+                    importError = "Não foi possível importar o STL. " + e.getMessage();
+                    updateInterface();
                 });
             }
         });
+    }
+
+    private void updateInterface() {
+        boolean importing = uiState == PlacementState.IMPORTING;
+        boolean provisional = uiState == PlacementState.PROVISIONAL;
+        placementActions.setVisibility(provisional ? View.VISIBLE : View.GONE);
+        confirmButton.setEnabled(canConfirm && !placementActionPending);
+        removeButton.setEnabled(!placementActionPending);
+        repositionButton.setVisibility(uiState == PlacementState.CONFIRMED ? View.VISIBLE : View.GONE);
+        repositionButton.setEnabled(!placementActionPending);
+        importButton.setVisibility(provisional ? View.GONE : View.VISIBLE);
+        importButton.setEnabled(!importing && !placementActionPending);
+        checkCenterOfMass.setVisibility(rendererState == PlacementState.NO_MODEL ? View.GONE : View.VISIBLE);
+        checkCenterOfMass.setEnabled(!importing);
+
+        String message = importing ? getString(R.string.ar_importing)
+                : importError != null ? importError
+                : trackingWarning != null ? trackingWarning
+                : getString(placementMessage);
+        if (!message.contentEquals(instructions.getText())) {
+            instructions.setText(message);
+        }
+    }
+
+    private void runPlacementAction(Runnable action) {
+        if (placementActionPending) return;
+        placementActionPending = true;
+        importError = null;
+        updateInterface();
+        surfaceView.queueEvent(() -> {
+            try {
+                action.run();
+            } finally {
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    placementActionPending = false;
+                    updateInterface();
+                });
+            }
+        });
+    }
+
+    private boolean allowsModelGestures() {
+        return uiState != PlacementState.NO_MODEL && uiState != PlacementState.IMPORTING;
     }
 
     @Override
@@ -163,7 +224,30 @@ public class RealidadeAumentada extends AppCompatActivity {
         surfaceView = findViewById(R.id.arCameraView);
         instructions = findViewById(R.id.arMessage);
         importButton = findViewById(R.id.arImportButton);
-        importButton.setOnClickListener(v -> openStl.launch(new String[]{"*/*"}));
+        placementActions = findViewById(R.id.arPlacementActions);
+        confirmButton = findViewById(R.id.arConfirmButton);
+        removeButton = findViewById(R.id.arRemoveButton);
+        repositionButton = findViewById(R.id.arRepositionButton);
+        confirmButton.setOnClickListener(v -> {
+            if (uiState == PlacementState.PROVISIONAL && canConfirm) {
+                runPlacementAction(renderer::confirmPlacement);
+            }
+        });
+        removeButton.setOnClickListener(v -> {
+            if (uiState == PlacementState.PROVISIONAL) {
+                runPlacementAction(renderer::removePlacement);
+            }
+        });
+        repositionButton.setOnClickListener(v -> {
+            if (uiState == PlacementState.CONFIRMED) {
+                runPlacementAction(renderer::reopenPlacement);
+            }
+        });
+        importButton.setOnClickListener(v -> StlFilePicker.pick(this, openStl));
+        importButton.setOnLongClickListener(v -> {
+            StlFilePicker.showGuide(this, openStl, false);
+            return true;
+        });
 
         checkCenterOfMass = findViewById(R.id.checkBoxCenterOfMassAR);
         checkCenterOfMass.setVisibility(View.GONE);
@@ -178,11 +262,18 @@ public class RealidadeAumentada extends AppCompatActivity {
         surfaceView.setPreserveEGLContextOnPause(true);
 
         renderer = new ArRenderer(this);
-        renderer.statusListener = message -> runOnUiThread(() -> {
-            if (!isFinishing() && !isDestroyed() && !importing) {
-                instructions.setText(message);
+        renderer.placementListener = (state, message, warning, ready) -> runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            rendererState = state;
+            placementMessage = message;
+            trackingWarning = warning;
+            canConfirm = ready;
+            if (uiState != PlacementState.IMPORTING) {
+                uiState = state;
             }
+            updateInterface();
         });
+        updateInterface();
         surfaceView.setRenderer(renderer);
         surfaceView.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
 
@@ -205,7 +296,7 @@ public class RealidadeAumentada extends AppCompatActivity {
                 new ScaleGestureDetector.SimpleOnScaleGestureListener() {
                     @Override
                     public boolean onScale(ScaleGestureDetector detector) {
-                        if (hasModel && !importing) {
+                        if (allowsModelGestures()) {
                             float factor = detector.getScaleFactor();
                             surfaceView.queueEvent(() -> renderer.scaleModel(factor));
                         }
@@ -231,7 +322,7 @@ public class RealidadeAumentada extends AppCompatActivity {
                 case MotionEvent.ACTION_MOVE:
                     if (Math.hypot(event.getX() - touchStartX, event.getY() - touchStartY)
                             > ViewConfiguration.get(this).getScaledTouchSlop()) moved = true;
-                    if (moved && !multiTouch && hasModel && !importing) {
+                    if (moved && !multiTouch && allowsModelGestures()) {
                         float horizontal = (event.getX() - lastTouchX) * 0.5f;
                         float vertical = (event.getY() - lastTouchY) * 0.5f;
                         surfaceView.queueEvent(() -> renderer.rotateModel(horizontal, vertical));
@@ -240,7 +331,9 @@ public class RealidadeAumentada extends AppCompatActivity {
                     lastTouchY = event.getY();
                     break;
                 case MotionEvent.ACTION_UP:
-                    if (!moved && hasModel && !importing) {
+                    if (!moved && !placementActionPending && uiState.allowsPlacement()) {
+                        importError = null;
+                        updateInterface();
                         float x = event.getX(), y = event.getY();
                         surfaceView.queueEvent(() -> renderer.onTap(x, y));
                     }
@@ -384,7 +477,7 @@ public class RealidadeAumentada extends AppCompatActivity {
     private static class ArRenderer
             implements GLSurfaceView.Renderer {
 
-        private final Activity activity;
+        private final RealidadeAumentada activity;
         private volatile Session session;
         private int cameraTexture = -1;
         private boolean textureSet = false;
@@ -407,22 +500,50 @@ public class RealidadeAumentada extends AppCompatActivity {
         private float verticalRotation;
         private volatile boolean cameraFailed;
 
-        interface StatusListener { void onStatus(String message); }
-        private StatusListener statusListener;
-        private String lastStatus;
+        interface PlacementListener {
+            void onPlacementChanged(PlacementState state, int message, String warning, boolean canConfirm);
+        }
 
-        private void reportStatus(String message) {
-            if (message.equals(lastStatus)) return;
-            lastStatus = message;
-            android.util.Log.i("AR_TRACKING", message);
-            if (statusListener != null) statusListener.onStatus(message);
+        private PlacementListener placementListener;
+        private PlacementState state = PlacementState.NO_MODEL;
+        private int message = R.string.ar_no_model;
+        private String trackingWarning;
+        private boolean cameraTracking;
+        private PlacementState publishedState = PlacementState.NO_MODEL;
+        private int publishedMessage = R.string.ar_no_model;
+        private String publishedWarning;
+        private boolean publishedCanConfirm;
+
+        private boolean canConfirmPlacement() {
+            return state == PlacementState.PROVISIONAL && cameraTracking && anchor != null
+                    && anchor.getTrackingState() == TrackingState.TRACKING
+                    && (instantPlacementPoint == null
+                    || instantPlacementPoint.getTrackingMethod()
+                            == InstantPlacementPoint.TrackingMethod.FULL_TRACKING);
+        }
+
+        private void publishPlacement() {
+            boolean ready = canConfirmPlacement();
+            if (state == publishedState && message == publishedMessage
+                    && Objects.equals(trackingWarning, publishedWarning) && ready == publishedCanConfirm) {
+                return;
+            }
+            if (!Objects.equals(trackingWarning, publishedWarning) && trackingWarning != null) {
+                android.util.Log.i("AR_TRACKING", trackingWarning);
+            }
+            publishedState = state;
+            publishedMessage = message;
+            publishedWarning = trackingWarning;
+            publishedCanConfirm = ready;
+            placementListener.onPlacementChanged(state, message, trackingWarning, ready);
         }
 
         void onSessionResumed() {
             textureSet = false;
             geometryChanged = true;
             tapPending = false;
-            lastStatus = null;
+            cameraTracking = false;
+            publishPlacement();
         }
 
         private String trackingMessage(Camera camera) {
@@ -446,6 +567,7 @@ public class RealidadeAumentada extends AppCompatActivity {
 
         private int modelVertexCount;
         private Anchor anchor;
+        private InstantPlacementPoint instantPlacementPoint;
 
         private int surfaceWidth;
         private int surfaceHeight;
@@ -456,9 +578,9 @@ public class RealidadeAumentada extends AppCompatActivity {
         private final float[] mv = new float[16];
         private final float[] mvp = new float[16];
 
-        private volatile float tapX;
-        private volatile float tapY;
-        private volatile boolean tapPending;
+        private float tapX;
+        private float tapY;
+        private boolean tapPending;
         private volatile boolean geometryChanged = true;
 
         private static final float[] QUAD = {
@@ -472,7 +594,7 @@ public class RealidadeAumentada extends AppCompatActivity {
                 0, 0, 1, 0, 0, 1, 1, 1
         };
 
-        ArRenderer(Activity activity) {
+        ArRenderer(RealidadeAumentada activity) {
             this.activity = activity;
         }
 
@@ -482,17 +604,51 @@ public class RealidadeAumentada extends AppCompatActivity {
             this.geometryChanged = true;
         }
 
-        void setModel(FloatBuffer data, FloatBuffer normals, int count) {
-            lastStatus = null;
+        void setModel(FloatBuffer data, FloatBuffer normals, int count, float[] center) {
+            clearPlacement();
             modelBuffer = data;
             normalBuffer = normals;
             modelVertexCount = count;
+            centerOfMass = center;
+            showCenterOfMass = false;
             modelScale = 1f;
             horizontalRotation = 0f;
             verticalRotation = 0f;
-            tapPending = false;
+            state = PlacementState.AWAITING_PLACEMENT;
+            message = R.string.ar_awaiting_placement;
+            publishPlacement();
+        }
+
+        private void clearPlacement() {
             if (anchor != null) anchor.detach();
             anchor = null;
+            instantPlacementPoint = null;
+            tapPending = false;
+        }
+
+        void confirmPlacement() {
+            tapPending = false;
+            if (canConfirmPlacement()) {
+                state = PlacementState.CONFIRMED;
+                message = R.string.ar_confirmed;
+            }
+            publishPlacement();
+        }
+
+        void removePlacement() {
+            if (state != PlacementState.PROVISIONAL) return;
+            clearPlacement();
+            state = PlacementState.AWAITING_PLACEMENT;
+            message = R.string.ar_removed;
+            publishPlacement();
+        }
+
+        void reopenPlacement() {
+            if (state != PlacementState.CONFIRMED) return;
+            tapPending = false;
+            state = PlacementState.PROVISIONAL;
+            message = R.string.ar_provisional;
+            publishPlacement();
         }
 
         void scaleModel(float factor) {
@@ -505,7 +661,7 @@ public class RealidadeAumentada extends AppCompatActivity {
         }
 
         void onTap(float x, float y) {
-            android.util.Log.d("AR_TAP", "onTap x=" + x + " y=" + y);
+            if (activity.placementActionPending || !state.allowsPlacement()) return;
             tapX = x;
             tapY = y;
             tapPending = true;
@@ -594,10 +750,6 @@ public class RealidadeAumentada extends AppCompatActivity {
         private FloatBuffer centerSphereBuffer;
         private FloatBuffer centerSphereNormalBuffer;
         private int centerSphereVertexCount;
-
-        void setCenterOfMass(float[] center) {
-            this.centerOfMass = center.clone();
-        }
 
         void setShowCenterOfMass(boolean show) {
             this.showCenterOfMass = show;
@@ -731,49 +883,39 @@ public class RealidadeAumentada extends AppCompatActivity {
 
 
                 drawCamera(frame);
-                if (camera.getTrackingState() == TrackingState.TRACKING) {
-                    if (modelBuffer == null) {
-                        reportStatus("Importe um arquivo STL para visualizá-lo no ambiente.");
-                    } else if (anchor == null) {
-                        reportStatus("Aponte para uma superfície e toque para posicionar a peça.");
-                    } else {
-                        reportStatus("Arraste em qualquer direção para girar. Use dois dedos para ajustar o tamanho ou toque para mover.");
-                    }
-                } else {
-                    reportStatus(trackingMessage(camera));
-                }
+                cameraTracking = camera.getTrackingState() == TrackingState.TRACKING;
+                trackingWarning = cameraTracking ? null : trackingMessage(camera);
 
                 if (tapPending) {
-                    android.util.Log.d("AR_TAP", "Toque pendente. Tracking = "
-                            + camera.getTrackingState());
-
                     tapPending = false;
-                    if (camera.getTrackingState() == TrackingState.TRACKING && modelBuffer != null) {
-                        placeAnchor(frame);
-                    } else {
-                        showMessage(trackingMessage(camera));
+                    if (!activity.placementActionPending && state.allowsPlacement()) {
+                        if (cameraTracking) {
+                            placeAnchor(frame);
+                        } else {
+                            showMessage(trackingWarning);
+                        }
                     }
                 }
 
-                if (camera.getTrackingState() != TrackingState.TRACKING) {
-                    return;
-                }
-
-                if (anchor != null
+                publishPlacement();
+                if (cameraTracking && anchor != null
                         && anchor.getTrackingState() == TrackingState.TRACKING) {
                     drawModel(frame);
                 }
 
             } catch (CameraNotAvailableException e) {
                 cameraFailed = true;
-                android.util.Log.e("Calcula3D",
-                        "Câmera indisponível", e);
-                showMessage("Câmera indisponível. Reinicie a realidade aumentada.");
+                cameraTracking = false;
+                trackingWarning = "Câmera indisponível. Reinicie a realidade aumentada.";
+                publishPlacement();
+                android.util.Log.e("Calcula3D", "Câmera indisponível", e);
+                showMessage(trackingWarning);
 
             } catch (Exception e) {
-                reportStatus("Falha na RA: " + e.getClass().getSimpleName() + ": " + e.getMessage());
-                android.util.Log.e("Calcula3D",
-                        "Erro durante a renderização da RA", e);
+                cameraTracking = false;
+                trackingWarning = "Falha na RA: " + e.getClass().getSimpleName() + ": " + e.getMessage();
+                publishPlacement();
+                android.util.Log.e("Calcula3D", "Erro durante a renderização da RA", e);
             }
         }
 
@@ -828,23 +970,31 @@ public class RealidadeAumentada extends AppCompatActivity {
                 if (plane.getTrackingState() == TrackingState.TRACKING
                         && plane.isPoseInPolygon(hit.getHitPose())) {
 
-                    Anchor nextAnchor = hit.createAnchor();
-                    if (anchor != null) anchor.detach();
-                    anchor = nextAnchor;
-                    showMessage("Objeto posicionado! Toque em outra superfície para mover.");
+                    replaceAnchor(hit.createAnchor(), null);
                     return;
                 }
             }
 
             List<HitResult> approximateHits = frame.hitTestInstantPlacement(tapX, tapY, 1.0f);
             for (HitResult hit : approximateHits) {
-                if (hit.getTrackable().getTrackingState() != TrackingState.TRACKING) continue;
-                Anchor nextAnchor = hit.createAnchor();
-                if (anchor != null) anchor.detach();
-                anchor = nextAnchor;
-                return;
+                if (hit.getTrackable() instanceof InstantPlacementPoint) {
+                    InstantPlacementPoint point = (InstantPlacementPoint) hit.getTrackable();
+                    if (point.getTrackingState() == TrackingState.TRACKING) {
+                        replaceAnchor(hit.createAnchor(), point);
+                        return;
+                    }
+                }
             }
             showMessage("Não foi possível posicionar neste ponto. Aponte para uma área com detalhes e toque novamente.");
+        }
+
+        private void replaceAnchor(Anchor nextAnchor, InstantPlacementPoint point) {
+            boolean repositioning = anchor != null;
+            if (repositioning) anchor.detach();
+            anchor = nextAnchor;
+            instantPlacementPoint = point;
+            state = PlacementState.PROVISIONAL;
+            message = repositioning ? R.string.ar_repositioned : R.string.ar_provisional;
         }
 
         private void showMessage(String message) {

@@ -1,5 +1,15 @@
 <resources>
     <string name="app_name">TrabalhoCalculo3</string>
+    <string name="ar_no_model">Importe um arquivo STL para visualizá-lo no ambiente.</string>
+    <string name="ar_importing">Importando STL…</string>
+    <string name="ar_awaiting_placement">Aponte a câmera para uma superfície e toque para posicionar o modelo.</string>
+    <string name="ar_provisional">Toque em outro ponto para reposicionar ou confirme a posição.</string>
+    <string name="ar_repositioned">Modelo reposicionado. Toque para mover novamente ou confirme.</string>
+    <string name="ar_confirmed">Posição confirmada. Arraste para girar ou use dois dedos para ajustar o tamanho.</string>
+    <string name="ar_removed">Modelo removido. Toque em uma superfície para posicioná-lo novamente.</string>
+    <string name="ar_remove">Remover</string>
+    <string name="ar_confirm">Confirmar</string>
+    <string name="ar_reposition">Reposicionar</string>
     <string-array name="unidades_array">
         <item>Milímetros</item>
         <item>Centímetros</item>

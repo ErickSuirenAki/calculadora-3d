@@ -4,7 +4,7 @@
     android:id="@+id/arRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FFFFFF"
+    android:background="?attr/colorSurface"
     android:orientation="vertical">
 
     <androidx.appcompat.widget.Toolbar
@@ -47,9 +47,58 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:accessibilityLiveRegion="polite"
-            android:text="Importe um arquivo STL para visualizá-lo no ambiente."
-            android:textColor="#666666"
+            android:text="@string/ar_no_model"
+            android:textColor="?attr/colorOnSurface"
             android:textSize="16sp" />
+
+        <LinearLayout
+            android:id="@+id/arPlacementActions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/arRemoveButton"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:minHeight="52dp"
+                android:text="@string/ar_remove"
+                android:textColor="#B3261E"
+                app:backgroundTint="#FFF4F3"
+                app:cornerRadius="16dp"
+                app:icon="@drawable/ic_ar_remove"
+                app:iconGravity="textStart"
+                app:iconTint="#B3261E"
+                app:strokeColor="#E7BBB8" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/arConfirmButton"
+                style="@style/Widget.Material3.Button"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:minHeight="52dp"
+                android:text="@string/ar_confirm"
+                app:cornerRadius="16dp"
+                app:icon="@drawable/ic_ar_confirm"
+                app:iconGravity="textStart" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/arRepositionButton"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:minHeight="48dp"
+            android:text="@string/ar_reposition"
+            android:visibility="gone" />
 
         <Button
             android:id="@+id/arImportButton"
