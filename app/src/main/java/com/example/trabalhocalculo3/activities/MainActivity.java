@@ -6,6 +6,12 @@ import android.database.Cursor;
 import android.os.Bundle;
 
 import android.provider.OpenableColumns;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
+import android.graphics.Color;
+import android.graphics.Typeface;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.Button;
@@ -51,6 +57,12 @@ public class MainActivity extends AppCompatActivity {
     private Toolbar toolbar;
     private TextView txtDensityLabel;
     private TextView txtResults;
+    private TextView txtTensor, txtTensorTitle, txtTensorInfo;
+
+    // Cores usadas para identificar os eixos (convenção X vermelho, Y verde, Z azul).
+    private static final int[] AXIS_COLORS = {
+            Color.parseColor("#D32F2F"), Color.parseColor("#388E3C"), Color.parseColor("#1976D2")
+    };
 
     private double rhoA = 1.0, rhoB = 1.0;   // ρ nas extremidades mín./máx. do eixo
     private int densityAxis = -1;            // -1 = constante, 0 = X, 1 = Y, 2 = Z
@@ -97,6 +109,9 @@ public class MainActivity extends AppCompatActivity {
         SeekBar seekDensity = findViewById(R.id.seekDensity);
         txtDensityLabel = findViewById(R.id.txtDensityLabel);
         txtResults = findViewById(R.id.txtResults);
+        txtTensor = findViewById(R.id.txtTensor);
+        txtTensorTitle = findViewById(R.id.txtTensorTitle);
+        txtTensorInfo = findViewById(R.id.txtTensorInfo);
         spinner = findViewById(R.id.spinner);
         chkShowCenterOfMass = findViewById(R.id.checkBoxCenterOfMass);
         toolbar = findViewById(R.id.toolbar);
@@ -142,8 +157,24 @@ public class MainActivity extends AppCompatActivity {
                 showInfo("Resultados dos cálculos",
                         "Volume: espaço ocupado pelo objeto. Calculado a partir da malha triangular do modelo\n\n" +
                                 "Massa: quantidade de matéria calculada a partir do volume e da densidade. O cálculo considera a peça totalmente maciça\n\n" +
-                                "Tensor de inércia: matriz que descreve como a massa está distribuída em relação aos eixos X, Y e Z.\n" +
-                                "A diagonal(Ixx, Iyy, Izz) traz os momentos de inércia de cada eixo."
+                                "Centro de massa: ponto de equilíbrio da peça, nas coordenadas do arquivo."
+                )
+        );
+
+        // Informações sobre o tensor de inércia
+        findViewById(R.id.infoTensor).setOnClickListener(v ->
+                showInfo("Tensor de inércia",
+                        "Matriz 3×3 que descreve como a massa está distribuída em relação aos eixos X, Y e Z, "
+                                + "todos passando pelo centro de massa. Cada linha e cada coluna corresponde a um eixo.\n\n"
+                                + "Diagonal (Ixx, Iyy, Izz): momentos de inércia. Quanto maior o valor, mais difícil girar a "
+                                + "peça em torno daquele eixo. Ex.: Ixx = ∭(y² + z²)ρ dV mede o quanto a massa está afastada do eixo X.\n\n"
+                                + "Fora da diagonal: aparecem como −Ixy, −Ixz, −Iyz, onde Ixy = ∭xyρ dV (produtos de inércia). "
+                                + "Medem a assimetria da massa em cada plano. A matriz é simétrica: o termo da linha X / coluna Y "
+                                + "é igual ao da linha Y / coluna X.\n\n"
+                                + "Se todos os termos fora da diagonal forem zero, X, Y e Z são os eixos principais: "
+                                + "girar em torno de um deles não provoca oscilação nos outros.\n\n"
+                                + "Unidade: kg·(unidade)², acompanhando a unidade de medida escolhida. "
+                                + "Os eixos são os do arquivo STL (Z vertical no padrão CAD)."
                 )
         );
 
@@ -429,6 +460,34 @@ public class MainActivity extends AppCompatActivity {
             txtLegendMax.setText(e + " máx.");
         }
         txtResults.setText(ResultFormatter.formatResults(currentResult, modelUnit, displayUnit));
+        txtTensorTitle.setText("Tensor de inércia (" + ResultFormatter.inertiaUnitLabel(displayUnit) + ")");
+        txtTensor.setText(colorAxes(ResultFormatter.formatInertiaTensor(currentResult, modelUnit, displayUnit)));
+        txtTensorInfo.setText(ResultFormatter.describeInertiaTensor(currentResult, modelUnit, displayUnit));
+    }
+
+    // Pinta os rótulos de eixo da tabela do tensor (cabeçalho e início de cada linha) com a cor do eixo.
+    private CharSequence colorAxes(String table) {
+        SpannableString span = new SpannableString(table);
+        String[] lines = table.split("\n", -1);
+        int offset = 0;
+        for (int l = 0; l < lines.length; l++) {
+            String line = lines[l];
+            for (int a = 0; a < 3; a++) {
+                char axis = "XYZ".charAt(a);
+                // Linha 0: cabeçalho com X, Y, Z; demais linhas: só o rótulo no início
+                int from = 0;
+                int idx;
+                while ((idx = line.indexOf(axis, from)) >= 0 && (l == 0 || idx < 3)) {
+                    span.setSpan(new ForegroundColorSpan(AXIS_COLORS[a]), offset + idx, offset + idx + 1,
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    span.setSpan(new StyleSpan(Typeface.BOLD), offset + idx, offset + idx + 1,
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    from = idx + 1;
+                }
+            }
+            offset += line.length() + 1;
+        }
+        return span;
     }
 
     // Converte a posição da SeekBar em densidade numa escala logarítmica: 500 → 1, e cada 250 passos multiplica ou divide por 10.

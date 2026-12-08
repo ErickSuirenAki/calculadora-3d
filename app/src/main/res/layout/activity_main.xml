@@ -312,6 +312,65 @@
                 android:textColor="#333333"
                 android:textSize="14sp" />
 
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/txtTensorTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Tensor de inércia"
+                    android:textColor="#212121"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/infoTensor"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:clickable="true"
+                    android:contentDescription="Informações sobre o tensor de inércia"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:text="ⓘ"
+                    android:textColor="#1976D2"
+                    android:textSize="22sp" />
+
+            </LinearLayout>
+
+            <!-- Tabela do tensor: linhas e colunas identificadas por eixo (fonte monoespaçada para alinhar) -->
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="#F5F5F5"
+                android:scrollbars="none">
+
+                <TextView
+                    android:id="@+id/txtTensor"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:lineSpacingExtra="6dp"
+                    android:padding="12dp"
+                    android:textColor="#333333"
+                    android:textSize="13sp" />
+            </HorizontalScrollView>
+
+            <!-- Leitura do tensor em linguagem simples, gerada a partir dos valores -->
+            <TextView
+                android:id="@+id/txtTensorInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="16dp"
+                android:lineSpacingExtra="4dp"
+                android:textColor="#424242"
+                android:textSize="13sp" />
+
         </LinearLayout>
     </ScrollView>
 
