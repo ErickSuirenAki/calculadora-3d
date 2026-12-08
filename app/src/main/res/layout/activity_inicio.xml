@@ -60,10 +60,9 @@
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:layout_marginTop="28dp"
-            android:text="Começar"
+            android:text="Calculadora 3D"
             android:textAllCaps="false"
-            android:textSize="16sp"
-             />
+            android:textSize="16sp" />
 
         <Button
             android:id="@+id/btnRealidadeAumentada"
