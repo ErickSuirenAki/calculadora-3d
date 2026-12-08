@@ -70,7 +70,7 @@
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:layout_marginTop="12dp"
-            android:text="Realidade Aumentada(teste)"
+            android:text="Realidade Aumentada"
             android:textAllCaps="false"
             android:textSize="16sp" />
 
