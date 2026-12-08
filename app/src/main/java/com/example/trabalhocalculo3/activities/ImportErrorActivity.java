@@ -1,6 +1,7 @@
 package com.example.trabalhocalculo3.activities;
 
 import android.os.Bundle;
+import android.view.View;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -29,6 +30,12 @@ public class ImportErrorActivity extends AppCompatActivity {
         MaterialButton btnChooseAnother = findViewById(R.id.btnChooseAnother);
         btnChooseAnother.setOnClickListener(v -> {
             setResult(RESULT_OK);
+            finish();
+        });
+
+        MaterialButton btnBack = findViewById(R.id.btnBack);
+        btnBack.setOnClickListener(v -> {
+            setResult(RESULT_CANCELED);
             finish();
         });
     }
