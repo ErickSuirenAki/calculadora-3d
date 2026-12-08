@@ -1,7 +1,6 @@
 package com.example.trabalhocalculo3.mesh;
 
-import android.graphics.Mesh;
-import android.os.Build;
+import com.example.trabalhocalculo3.util.StlFormat;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;

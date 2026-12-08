@@ -38,6 +38,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import com.example.trabalhocalculo3.graphics.GraphSurfaceView;
 import com.example.trabalhocalculo3.util.ResultFormatter;
+import com.example.trabalhocalculo3.util.StlFilePicker;
 import com.example.trabalhocalculo3.util.Unit;
 import com.example.trabalhocalculo3.util.UnitSelectionDialog;
 import com.google.ar.core.ArCoreApk;
@@ -90,6 +91,16 @@ public class MainActivity extends AppCompatActivity {
         chkShowCenterOfMass = findViewById(R.id.checkBoxCenterOfMass);
         toolbar = findViewById(R.id.toolbar);
 
+        // Informações sobre importação
+        findViewById(R.id.infoStl).setOnClickListener(v ->
+                showInfo("Importação STL",
+                        "O STL (Standard Triangle Language) é o formato mais usado para modelos 3D em CAD e impressão 3D. Ele descreve " +
+                                "a superfície da peça como uma malha de triângulos.\n\n" +
+                                "Toque em \"Importar objeto 3D\" e escolha um arquivo .stl do aparelho. Depois da leitura, o modelo aparece " +
+                                "no visualizador e os resultados são calculados automaticamente."
+                )
+        );
+
         // Informações sobre unidade de medida
         findViewById(R.id.infoUnit).setOnClickListener(v ->
                 showInfo("Unidade de medida",
@@ -126,8 +137,13 @@ public class MainActivity extends AppCompatActivity {
                 )
         );
 
-        btnImportStl.setOnClickListener(v -> {
-            openStlLauncher.launch(new String[]{"model/stl", "application/octet-stream", "*/*"});
+        // Abre o seletor de arquivos
+        btnImportStl.setOnClickListener(v -> StlFilePicker.pick(this, openStlLauncher));
+
+        // Toque longo sempre reabre as orientações para selecionar arquivo
+        btnImportStl.setOnLongClickListener(v -> {
+            StlFilePicker.showGuide(this, openStlLauncher, false);
+            return true;
         });
 
         setSupportActionBar(toolbar);
