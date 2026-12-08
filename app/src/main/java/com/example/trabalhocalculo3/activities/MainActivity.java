@@ -1,5 +1,6 @@
 package com.example.trabalhocalculo3.activities;
 
+import android.content.Intent;
 import android.content.res.AssetFileDescriptor;
 import android.database.Cursor;
 import android.os.Bundle;
@@ -66,13 +67,21 @@ public class MainActivity extends AppCompatActivity {
     private Mesh3D currentMesh;
     private final ActivityResultLauncher<String[]> openStlLauncher = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(), this::onStlSelected);
+    // Abre a tela de erro; se o usuário tocar em "Selecionar outro modelo", reabre o seletor de arquivos.
+    private final ActivityResultLauncher<Intent> importErrorLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                if (result.getResultCode() == RESULT_OK) {
+                    openStlLauncher.launch(new String[]{"model/stl", "application/octet-stream", "*/*"});
+                }
+            });
     private Spinner spinner;
     private Unit modelUnit = Unit.MILLIMETER; // unidade utilizada pelo modelo; informado pelo usuário
     private Unit displayUnit = Unit.MILLIMETER; // unidade mostrada; pode ser alterada pelo usuário
     private GraphSurfaceView graphView;
     private CheckBox chkShowCenterOfMass;
     private CalculationResult currentResult = new CalculationResult();
-    private static final long MAX_STL_BYTES = 50L * 1024L * 1024L;
+    private static final long MAX_STL_BYTES =  1L * 1024L * 1024L;
 
     // Monta a tela da calculadora: liga os componentes do layout, os botões de informação, a importação de STL,
     // os controles de densidade e unidade e as opções de visualização.
@@ -298,7 +307,8 @@ public class MainActivity extends AppCompatActivity {
         // Verifica o tamanho do arquivo
         long fileSize = getFileSize(uri);
         if (fileSize > MAX_STL_BYTES) {
-            showImportError("Não foi possível carregar o modelo", "O arquivo selecionado excede o limite de 50 MB desta versão do aplicativo.");
+            txtImportStatus.setText("Arquivo grande demais.");
+            importErrorLauncher.launch(new Intent(this, ImportErrorActivity.class));
             return;
         }
 
@@ -328,12 +338,10 @@ public class MainActivity extends AppCompatActivity {
 
             // Se passar de 100 MB, abre a tela de erro e não importa
             if (fileSize > MAX_STL_BYTES) {
-                String fileName = getFileName(uri);
-                long size = fileSize;
                 runOnUiThread(() -> {
                     txtImportStatus.setText("Arquivo grande demais.");
                     btnImportStl.setEnabled(true);
-
+                    importErrorLauncher.launch(new Intent(MainActivity.this, ImportErrorActivity.class));
                 });
                 return;
             }

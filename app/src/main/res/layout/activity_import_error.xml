@@ -10,7 +10,6 @@
     android:fitsSystemWindows="true"
     tools:context=".activities.ImportErrorActivity">
 
-    <!-- Barra superior com seta de voltar -->
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
@@ -40,7 +39,6 @@
             android:paddingTop="56dp"
             android:paddingBottom="24dp">
 
-            <!-- Círculo externo (bege claro) -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="96dp"
                 android:layout_height="96dp"
@@ -49,7 +47,6 @@
                 app:cardElevation="0dp"
                 app:strokeWidth="0dp">
 
-                <!-- Círculo interno (laranja) -->
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="56dp"
                     android:layout_height="56dp"
@@ -87,7 +84,6 @@
                 android:textColor="#49454F"
                 android:textSize="16sp" />
 
-            <!-- Caixa de explicação -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
