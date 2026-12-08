@@ -81,7 +81,7 @@ public class MainActivity extends AppCompatActivity {
     private GraphSurfaceView graphView;
     private CheckBox chkShowCenterOfMass;
     private CalculationResult currentResult = new CalculationResult();
-    private static final long MAX_STL_BYTES =  1L * 1024L * 1024L;
+    private static final long MAX_STL_BYTES = 100L * 1024L * 1024L;   // 100 MB
 
     // Monta a tela da calculadora: liga os componentes do layout, os botões de informação, a importação de STL,
     // os controles de densidade e unidade e as opções de visualização.
