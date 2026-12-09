@@ -35,7 +35,7 @@
             android:alpha="0.45"
             android:contentDescription="Ilustração de modelo 3D"
             android:scaleType="fitCenter"
-            android:src="@drawable/cubo" />
+            android:src="@drawable/img" />
 
         <TextView
             android:layout_width="match_parent"
