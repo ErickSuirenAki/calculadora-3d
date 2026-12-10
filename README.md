@@ -86,6 +86,8 @@ O projeto usa **Java**, **AndroidX/AppCompat**, **Material Components**, **OpenG
 | [`test/`](app/src/test) e [`androidTest/`](app/src/androidTest) | Testes unitários e instrumentados. |
 | [`docs/`](docs) | Documentação acadêmica, incluindo a proposta do projeto e as atas de reunião. |
 
+---
+
 ## Equipe
 
 Projeto do curso de **Ciência da Computação** da **Fundação Universidade Federal de Rondônia**, na disciplina **Cálculo III**, no segundo semestre de 2026, com o professor **Rodrigo Duarte de Oliveira Tolêdo**.
