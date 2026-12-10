@@ -1,153 +1,98 @@
-# 📐 Calculadora e Visualizador 3D de Peças CAD (Cálculo III)
+# Calculadora e Visualizador 3D de Peças CAD
 
-## 🏫 Informações Institucionais
+Aplicativo Android desenvolvido para a disciplina de Cálculo III da Fundação Universidade Federal de Rondônia (UNIR). A partir de um arquivo STL, a calculadora exibe a peça em 3D e determina seu volume, sua massa, seu centro de massa e seu tensor de inércia. O modo de realidade aumentada permite posicionar o modelo sobre uma superfície do ambiente usando a câmera.
 
-* **Instituição:** Fundação Universidade Federal de Rondônia
-* **Curso:** Ciência da Computação
-* **Disciplina:** Cálculo III
-* **Professor(a):** Prof. Esp. Rodrigo Duarte de Oliveira Tolêdo 
-* **Período:** 2º Semestre / 2026
+## Funcionalidades
 
-### 👥 Integrantes do Grupo
+| Modo | O que é possível fazer |
+| --- | --- |
+| **Calculadora 3D** | Importar STL binário ou ASCII pelo seletor de arquivos do Android, acompanhar o carregamento, girar a peça e aproximar ou afastar a visualização com dois dedos. |
+| **Propriedades físicas** | Escolher densidade constante ou linear em X, Y ou Z. Acompanhar o recálculo da massa, do centro de massa e do tensor de inércia ao alterar a densidade. |
+| **Visualização dos resultados** | Exibir o marcador do centro de massa e, no modo de densidade linear, um mapa de cores com legenda. Consultar a matriz do tensor de inércia e uma explicação dos seus termos. |
+| **Realidade aumentada** | Importar um STL, posicioná-lo no ambiente, confirmar a posição, reposicionar ou remover o modelo. Após confirmar, girar por arraste, redimensionar com dois dedos e exibir o centro de massa para densidade uniforme. |
 
-* Anna Júlia Oliveira de Sousa 
-* Bruna Caculakis Santos 
-* Camila Fernanda de Araujo Silva 
-* Erick Batista dos Santos 
-* Lara Pereira Ferreira 
-* Maurício de Oliveira Pinto Júnior
+## Como usar
 
----
+### Calculadora 3D
 
-## 🔍 Visão Geral do Projeto
+1. Na tela inicial, escolha **Calculadora 3D** e toque em **Importar objeto 3D**.
+2. Selecione um arquivo `.stl` e informe a unidade usada nas coordenadas do modelo (milímetros, centímetros ou metros).
+3. Em **Densidade do Material**, escolha **Constante** para aplicar um valor à peça inteira ou selecione um eixo para ajustar a densidade nas duas extremidades da peça.
+4. Consulte **Resultados** e **Tensor de inércia**. Ative **Exibir centro de massa** ou **Exibir mapa de densidade**, quando disponível, para inspecionar a peça no visor.
 
-Este projeto consiste em um aplicativo Android desenvolvido em **Java e OpenGL ES 3.0** projetado como uma ferramenta interativa para **Engenharia e Física Computacional**. O aplicativo permite a importação de arquivos de malhas tridimensionais (no formato **STL Binário ou ASCII**) e a definição da densidade do material.
+A unidade escolhida na importação define a escala física do modelo. O seletor **Unidade de medida** altera a apresentação dos resultados. O volume é exibido em mm³, cm³ ou m³, o centro de massa em mm, cm ou m e o tensor em kg·mm², kg·cm² ou kg·m². A massa é exibida em kg.
 
-A partir dos dados geométricos e físicos, a aplicação utiliza **Integração Numérica e Cálculo Vetorial** para processar e exibir em tempo real:
+Para obter propriedades físicas coerentes, use um STL que represente um sólido com malha fechada e orientação consistente das faces. A calculadora rejeita arquivos acima de 100 MiB quando o provedor de arquivos informa o tamanho.
 
-* Volume do objeto 3D;
-* Massa total;
-* Centro de massa $(\bar{x}, \bar{y}, \bar{z})$;
-* Renderização 3D interativa do modelo com marcador do centro de massa e normalização de escala/orientação.
+### Realidade aumentada
 
----
+1. Na tela inicial, escolha **Realidade Aumentada** e permita o acesso à câmera. Esse modo requer um dispositivo compatível com ARCore e o Google Play Services para RA.
+2. Importe o STL nessa tela e selecione a unidade do arquivo. A escala inicial é derivada dessa unidade.
+3. Aponte a câmera para uma superfície e toque na tela para posicionar o modelo. Você pode tocar em outro ponto antes de selecionar **Confirmar**.
+4. Arraste para girar o modelo ou use dois dedos para ajustar o tamanho. Use **Reposicionar** ou **Remover** para alterar a colocação.
 
-## 📐 Conceitos de Cálculo Aplicados
+## Como os cálculos funcionam
 
-### 1. Decomposição Geometrica em Tetraedros
+Cada face triangular, com vértices $\mathbf a$, $\mathbf b$ e $\mathbf c$, forma um tetraedro orientado com a origem. Seu volume com sinal é calculado pelo produto misto.
 
-A malha do objeto STL é composta por uma coleção de triângulos na superfície. Para aplicar o **Teorema da Divergência (Gauss)** em uma malha arbitrária, cada triângulo de vértices $\mathbf{r}_1, \mathbf{r}_2, \mathbf{r}_3$ forma um tetraedro orientado com a origem $(0,0,0)$.
+$$
+V_i = \frac{\mathbf a \cdot (\mathbf b \times \mathbf c)}{6},
+\qquad V = \left|\sum_i V_i\right|
+$$
 
-### 2. Cálculo do Volume via Produto Misto
+A calculadora integra a função de densidade $\rho$ usando a regra de quadratura tetraédrica de Keast de cinco pontos (grau 3). No modo linear, a densidade é interpolada entre os valores definidos para a menor e a maior coordenada do eixo selecionado. A massa e o centro de massa vêm da integral da densidade e dos seus primeiros momentos.
 
-O volume orientado (com sinal) de cada tetraedro é calculado pelo produto misto dos vetores dos vértices dividido por 6:
+$$
+M = \iiint_{\Omega} \rho\,dV,
+\qquad \mathbf r_{CM} = \frac{1}{M}\iiint_{\Omega} \mathbf r\,\rho\,dV
+$$
 
-$$V_i = \frac{1}{6} \left( \mathbf{r}_1 \cdot (\mathbf{r}_2 \times \mathbf{r}_3) \right)$$
+O tensor é montado a partir dos momentos de segunda ordem e transferido para o centro de massa pelo teorema dos eixos paralelos. Seus eixos são paralelos aos eixos X, Y e Z do arquivo STL.
 
-O volume total do corpo rígido é a soma absoluta dos volumes orientados de todos os tetraedros:
+Como exemplo, um cubo de 1 m de lado com coordenadas de 0 a 1 m em cada eixo e densidade uniforme de 1 kg/m³ tem volume de 1 m³, massa de 1 kg e centro de massa em $(0{,}5,\ 0{,}5,\ 0{,}5)$ m. Os três termos da diagonal do tensor valem $1/6$ kg·m² e os demais são zero.
 
-$$V = \left\vert{} \sum_{i=1}^{N} V_i \right\vert{}$$
+## Como executar o projeto
 
-### 3. Centro de Massa via Média Ponderada
-
-O centróide $\mathbf{c}_i$ de cada tetraedro (com um dos vértices na origem) é a média aritmética simples dos seus vértices:
-
-$$\mathbf{c}_i = \frac{\mathbf{r}_1 + \mathbf{r}_2 + \mathbf{r}_3}{4}$$
-
-Para densidade uniforme ($\rho$), o Centro de Massa Global $(\bar{x}, \bar{y}, \bar{z})$ é dado pela soma dos centróides ponderada pelos volumes orientados de cada tetraedro sobre o volume total:
-
-$$\bar{x} = \frac{\sum (c_{i, x} \cdot V_i)}{\sum V_i}, \quad \bar{y} = \frac{\sum (c_{i, y} \cdot V_i)}{\sum V_i}, \quad \bar{z} = \frac{\sum (c_{i, z} \cdot V_i)}{\sum V_i}$$
-
----
-
-## 🛠️ Tecnologias e Dependências
-
-* **Linguagem Principal:** Java (Compatível com Android SDK 21+)
-
-
-* **Interface Gráfica e UI:** Android Jetpack / AppCompat
-
-
-* **Renderização Gráfica 3D:** OpenGL ES 3.0 (`GLSurfaceView` e Shaders em GLSL)
-
-
-* **Manipulação e Conversão de Dados:** Java NIO (`ByteBuffer`, `ByteOrder`)
-
-
-
----
-
-## 📂 Estrutura do Repositório
-
-```text
-app/src/main/java/com/example/trabalhocalculo3/
-├── MainActivity.java           # Orquestração do ciclo de vida da UI e eventos
-├── graphics/                   # Camada de renderização OpenGL ES
-│   ├── GraphRenderer.java      # Pipeline do OpenGL, shaders e transformações MVP
-│   ├── GraphSurfaceView.java   # View Android customizada para exibição 3D
-│   └── Sphere.java             # Gerador geométrico para o indicador do Centro de Massa
-├── mathMotor/                  # Módulo de cálculo numérico isolado da UI
-│   ├── VolumeCalculator.java   # Algoritmo de cálculo de volume orientado
-│   ├── MassCalculator.java     # Algoritmo de cálculo do Centro de Massa
-│   └── ConvertUnits.java       # Utilitário para conversão de unidades (mm, cm, m)
-├── mesh/                       # Estruturas e importação de modelos 3D
-│   ├── Mesh3D.java             # POJO da malha (vértices, normais, bounding box)
-│   ├── MeshImporter.java       # Parser genérico para STL (Binário e ASCII)
-│   └── StlFormat.java          # Enum para identificação de formato (BINARY, ASCII, INVALID)
-└── util/
-    └── Unit.java               # Definições de unidades de medida
-
-```
-
----
-
-## 🚀 Como Executar o Projeto
-
-### 1. Clonar o Repositório
+- Android Studio com a plataforma **Android SDK 37** instalada para compilar.
+- JDK **25** para o daemon do Gradle, conforme a configuração do projeto. O código Java tem nível de linguagem **11**.
+- Dispositivo ou emulador com **Android 7.0 ou superior (API 24+)** e suporte a **OpenGL ES 3.0** para o visualizador.
 
 ```bash
-git clone https://github.com/ErickSuirenAki/calculadora-3d
-cd calculadora-3d
-
+git clone https://github.com/ErickSuirenAki/Trabalho-calculo-III.git
+cd Trabalho-calculo-III
 ```
 
-### 2. Abrir no Android Studio
+Abra a pasta no Android Studio, aguarde a sincronização do Gradle e execute o módulo `app` em um emulador ou dispositivo conectado. Para compilar o APK de depuração e rodar os testes unitários pelo terminal, use o Gradle Wrapper.
 
-1. Abra o **Android Studio**.
-2. Selecione **Open an Existing Project**.
-3. Navegue até a pasta clonada e selecione-a.
-4. Aguarde a sincronização do Gradle.
+```bash
+./gradlew assembleDebug
+./gradlew testDebugUnitTest
+```
 
-### 3. Executar o Aplicativo
+O APK fica em `app/build/outputs/apk/debug/app-debug.apk`. Para executar os testes instrumentados com um dispositivo ou emulador conectado, use `./gradlew connectedDebugAndroidTest`. No Windows, use `gradlew.bat` no lugar de `./gradlew`.
 
-* Conecte um dispositivo físico Android via depuração USB ou inicie um Emulador Android (API 21 ou superior).
-* Pressione **Run** (`Shift + F10`).
+## Tecnologias e organização
 
----
+O projeto usa **Java**, **AndroidX/AppCompat**, **Material Components**, **OpenGL ES 3.0** com shaders GLSL, **ARCore** e **Gradle**.
 
-## 📈 Exemplos de Uso e Resultados
+| Caminho | Responsabilidade |
+| --- | --- |
+| [`activities/`](app/src/main/java/com/example/trabalhocalculo3/activities) | Tela inicial, calculadora, fluxo de importação e realidade aumentada. |
+| [`mesh/`](app/src/main/java/com/example/trabalhocalculo3/mesh) | Leitura dos arquivos STL e representação da malha triangular. |
+| [`mathMotor/`](app/src/main/java/com/example/trabalhocalculo3/mathMotor) | Métodos de cálculo, funções de densidade, quadratura e conversão de unidades. |
+| [`graphics/`](app/src/main/java/com/example/trabalhocalculo3/graphics) | Visualizador OpenGL, shaders, marcador do centro de massa e mapa de densidade. |
+| [`util/`](app/src/main/java/com/example/trabalhocalculo3/util) | Seleção de arquivos e unidades, identificação de formato e apresentação dos resultados. |
+| [`res/`](app/src/main/res) | Layouts, textos, temas e recursos gráficos. |
+| [`test/`](app/src/test) e [`androidTest/`](app/src/androidTest) | Testes unitários e instrumentados. |
+| [`docs/`](docs) | Documentação acadêmica, incluindo a proposta do projeto e as atas de reunião. |
 
-1. **Importação:** Clique no botão de importação e selecione qualquer arquivo `.stl` (binário ou ASCII) via *Storage Access Framework*.
+## Equipe
 
+Projeto do curso de **Ciência da Computação** da **Fundação Universidade Federal de Rondônia**, na disciplina **Cálculo III**, no segundo semestre de 2026, com o professor **Rodrigo Duarte de Oliveira Tolêdo**.
 
-2. **Seleção de Unidades:** Escolha a unidade de medida do arquivo original (mm, cm ou m).
-
-
-3. **Ajuste de Densidade:** Mova o slider de densidade para recalcular a massa em tempo real.
-
-
-4. **Visualização 3D:** O objeto é renderizado automaticamente com normalização de escala e reorientação de coordenadas (Z-Up para Y-Up), contendo um marcador visual vermelho indicando a posição exata do **Centro de Massa**.
-
-
-
----
-
-## 💡 Conclusão e Desafios Superados
-
-* **Compatibilidade de Arquivos:** Ajustes de leitura de bytes com `readAllBytes` retrocompatível para evitar falhas em versões legadas do Android.
-
-
-* **Sistemas de Coordenadas:** Conversão do padrão CAD/STL (onde a vertical é o eixo $Z$) para o padrão OpenGL ES (onde a vertical é o eixo $Y$) através de matrizes de rotação no eixo $X$.
-
-
-* **Normalização Automática de Escala:** Implementação da *Bounding Box* para centralizar objetos com origens deslocadas e enquadrar dinamicamente peças de qualquer dimensão no campo de visão da câmera.
+- Anna Júlia Oliveira de Sousa
+- Bruna Caculakis Santos
+- Camila Fernanda de Araujo Silva
+- Erick Batista dos Santos
+- Lara Pereira Ferreira
+- Maurício de Oliveira Pinto Júnior
